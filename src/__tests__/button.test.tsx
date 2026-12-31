@@ -134,3 +134,37 @@ test('нажатая кнопка бледнее, после отпускани�
     jest.useRealTimers();
   }
 });
+
+describe('кнопка остаётся в фокусе, пока нажатия не проходят', () => {
+  // Pressable с настоящим disabled касание не берёт, а в вебе теряет фокус.
+  const reallyDisabled = (container: TestInstance) =>
+    !button(container).props.onStartShouldSetResponder();
+
+  test.each([
+    ['loading', { loading: true }, false],
+    ['blocked', { blocked: true }, false],
+    ['disabled', { disabled: true }, true],
+    ['disabled и loading', { disabled: true, loading: true }, true],
+  ])('%s', async (_name, props, expected) => {
+    const { container } = await renderUI(<Button title="100" {...props} onPress={onPress} />);
+    expect(reallyDisabled(container)).toBe(expected);
+    expect(button(container).props.accessibilityState).toMatchObject({ disabled: true });
+    await press(button(container));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  test('blocked выглядит как disabled и не бледнеет от нажатия', async () => {
+    jest.useFakeTimers();
+    try {
+      const { container } = await renderUI(
+        <Button title="Оставить" variant="soft" blocked onPress={onPress} />,
+      );
+      await pressIn(button(container));
+      expect(flatStyle(button(container)).backgroundColor).toBe('#E7ECE9');
+      expect(flatStyle(button(container)).opacity).toBeUndefined();
+      expect(flatStyle(byText(container, 'Оставить')[0]).color).toBe('#5A6862');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});

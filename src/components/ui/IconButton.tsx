@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet } from 'react-native';
 
+import { blockedProps } from '@/lib/a11y';
 import { opacity, touchTarget } from '@/theme/layout';
 
 import { Icon, type IconColor, type IconName } from './Icon';
@@ -12,6 +13,8 @@ type IconButtonProps = {
   /** Размер значка, а не области нажатия. */
   size?: number;
   disabled?: boolean;
+  /** Вид как у disabled, но фокус остаётся: если кнопка гаснет от своего же нажатия. */
+  blocked?: boolean;
 };
 
 export function IconButton({
@@ -21,17 +24,18 @@ export function IconButton({
   color,
   size,
   disabled = false,
+  blocked = false,
 }: IconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       aria-label={accessibilityLabel}
-      disabled={disabled}
-      onPress={onPress}
+      {...(disabled ? { disabled } : blockedProps(blocked))}
+      onPress={blocked ? undefined : onPress}
       style={({ pressed }) => [
         styles.button,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
+        pressed && !blocked && styles.pressed,
+        (disabled || blocked) && styles.disabled,
       ]}
     >
       <Icon name={icon} color={color} size={size} />

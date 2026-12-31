@@ -36,6 +36,7 @@ const CLOSE_DISTANCE = 80;
 const CLOSE_VELOCITY = 0.5;
 
 type BottomSheetProps = {
+  /** После false панель ещё уезжает: содержимое не менять и не убирать до конца закрытия. */
   visible: boolean;
   /** Просьба закрыть: панель уходит, когда visible станет false. */
   onClose: () => void;
@@ -129,7 +130,8 @@ function Sheet({
           ]}
         >
           <View testID="sheet-header" {...panHandlers} style={[styles.header, dragAreaStyle]}>
-            <View style={styles.title}>
+            {/* Первый фокус в вебе: на крестике удержанный Enter сразу закрыл бы панель. */}
+            <View testID="sheet-title" tabIndex={-1} style={styles.title}>
               <AppText variant="title" accessibilityRole="header">
                 {title}
               </AppText>
@@ -179,6 +181,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+    outlineStyle: 'solid',
+    outlineWidth: 0,
   },
   scroll: {
     flexGrow: 0,

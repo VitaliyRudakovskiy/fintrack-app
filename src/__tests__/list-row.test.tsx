@@ -101,3 +101,17 @@ test('значок: нет без icon, замена при null, цвет hex',
   await rerender(row({ icon: null, iconColor: '#26704A' }));
   expect(glyph(container, 'dots-three-outline-regular').color).toBe('#26704A');
 });
+
+test('выбранная без нажатия озвучивается одной подписью с признаком выбора', async () => {
+  const { container, rerender } = await renderUI(
+    row({ subtitle: 'Подпись', value: '11', trailing: 'check' }),
+  );
+  expect(root(container).props).toMatchObject({
+    accessible: true,
+    'aria-label': 'Тема, Подпись, 11',
+    'aria-selected': true,
+  });
+  await rerender(row({ trailing: 'none' }));
+  expect(root(container).props.accessible).toBeUndefined();
+  expect(root(container).props['aria-selected']).toBeUndefined();
+});

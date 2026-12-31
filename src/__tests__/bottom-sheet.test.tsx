@@ -1,11 +1,17 @@
 import { act, type ComponentProps } from 'react';
 import { Text } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TestInstance } from 'test-renderer';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import * as gestureStyleWeb from '@/components/ui/gestureStyle.web';
 import { byRole, byText, flatStyle, press, renderUI, swipe } from '@/test-utils/render';
+
+jest.mock('react-native-reanimated', () => {
+  const actual = jest.requireActual('react-native-reanimated');
+  return { ...actual, __esModule: true, useReducedMotion: jest.fn(() => false) };
+});
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: jest.fn(() => ({ top: 0, right: 0, bottom: 0, left: 0 })),
@@ -131,7 +137,50 @@ describe('закрытие', () => {
   });
 });
 
+test('пока панель уходит, она не ловит нажатия', async () => {
+  const { container, rerender } = await renderUI(sheet());
+  const root = () => byId(container, 'sheet-panel').parent!;
+  expect(flatStyle(root()).pointerEvents).toBe('auto');
+  await rerender(sheet({ visible: false }));
+  expect(flatStyle(root()).pointerEvents).toBe('none');
+});
+
+test('без анимаций панель на месте с первого кадра', async () => {
+  const first = async () => {
+    const { container } = await renderUI(sheet());
+    const { opacity } = byId(container, 'sheet-scrim').props.jestAnimatedStyle.value;
+    return [shift(container)[0], opacity];
+  };
+  expect(await first()).toEqual(['100%', 0]);
+  jest.mocked(useReducedMotion).mockReturnValue(true);
+  try {
+    expect(await first()).toEqual(['0%', 1]);
+  } finally {
+    jest.mocked(useReducedMotion).mockReturnValue(false);
+  }
+});
+
+test('первым фокус получает заголовок, а не крестик', async () => {
+  const { container } = await renderUI(sheet());
+  const title = byId(container, 'sheet-title');
+  expect(byText(title, 'Фильтры')).toHaveLength(1);
+  expect(title.props.tabIndex).toBe(-1);
+  expect(byId(container, 'sheet-header').children[0] === title).toBe(true);
+});
+
 describe('протяжка шапки', () => {
+  test('панель идёт за пальцем вниз, выше своего места не поднимается', async () => {
+    const { container } = await renderUI(sheet());
+    await wait(300);
+    const header = byId(container, 'sheet-header');
+    await swipe(header, { dy: 60, held: true });
+    await wait(20);
+    expect(shift(container)).toEqual(['0%', 60]);
+    await swipe(header, { via: { dy: 60 }, dy: -40, held: true });
+    await wait(20);
+    expect(shift(container)).toEqual(['0%', 0]);
+  });
+
   test.each([
     ['короткая вниз', { dy: 79 }, true],
     ['прерванная системой', { dy: 200, interrupted: true }, true],

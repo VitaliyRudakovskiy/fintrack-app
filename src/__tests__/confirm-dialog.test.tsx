@@ -105,6 +105,9 @@ describe('отмена', () => {
     await back(container);
     expect(onCancel).not.toHaveBeenCalled();
     expect(confirmButton(container).props.accessibilityState).toMatchObject({ busy: true });
+    // Настоящий disabled в вебе вытолкнул бы фокус из окна.
+    expect(cancelButton(container).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(cancelButton(container).props.onStartShouldSetResponder()).toBe(true);
   });
 });
 
@@ -158,6 +161,33 @@ describe('повторное нажатие', () => {
     await pressTwice(container);
     expect(onConfirm).toHaveBeenCalledTimes(1);
     await act(async () => settle());
+    await press(confirmButton(container));
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+  });
+
+  test('итог прежнего промиса не снимает блокировку с нового', async () => {
+    const settles: (() => void)[] = [];
+    onConfirm.mockImplementation(() => new Promise<void>((resolve) => settles.push(resolve)));
+    const { container, rerender } = await renderUI(dialog());
+    await press(confirmButton(container));
+    await rerender(dialog({ error: 'Не удалось' }));
+    await press(confirmButton(container));
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+
+    await act(async () => settles[0]());
+    await press(confirmButton(container));
+    expect(onConfirm).toHaveBeenCalledTimes(2);
+    await act(async () => settles[1]());
+    await press(confirmButton(container));
+    expect(onConfirm).toHaveBeenCalledTimes(3);
+  });
+
+  test('исключение в onConfirm не блокирует окно навсегда', async () => {
+    onConfirm.mockImplementationOnce(() => {
+      throw new Error('сбой');
+    });
+    const { container } = await renderUI(dialog());
+    await expect(press(confirmButton(container))).rejects.toThrow('сбой');
     await press(confirmButton(container));
     expect(onConfirm).toHaveBeenCalledTimes(2);
   });

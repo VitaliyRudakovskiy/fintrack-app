@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { blockedProps } from '@/lib/a11y';
 import type { ColorName } from '@/theme/colors';
 import { opacity, radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -29,6 +30,8 @@ type ButtonProps = {
   size?: 'large' | 'small';
   disabled?: boolean;
   loading?: boolean;
+  /** Вид как у disabled, но фокус остаётся: пока выполняется соседнее действие. */
+  blocked?: boolean;
   /** Без него ширина по содержимому. */
   fullWidth?: boolean;
   accessibilityLabel?: string;
@@ -41,25 +44,28 @@ export function Button({
   size = 'large',
   disabled = false,
   loading = false,
+  blocked = false,
   fullWidth = false,
   accessibilityLabel = title,
 }: ButtonProps) {
   const { colors } = useTheme();
-  const { background, text } = disabled ? DISABLED : VARIANTS[variant];
+  const { background, text } = disabled || blocked ? DISABLED : VARIANTS[variant];
+  // Не disabled: в вебе у неактивной кнопки пропал бы фокус.
+  const idle = loading || blocked;
 
   return (
     <Pressable
       accessibilityRole="button"
       aria-label={accessibilityLabel}
       aria-busy={loading}
-      disabled={disabled || loading}
-      onPress={onPress}
+      {...(disabled ? { disabled } : blockedProps(idle))}
+      onPress={idle ? undefined : onPress}
       style={({ pressed }) => [
         styles.button,
         size === 'large' ? styles.large : styles.small,
         fullWidth ? styles.fullWidth : styles.byContent,
         { backgroundColor: colors[background] },
-        pressed && styles.pressed,
+        pressed && !idle && styles.pressed,
       ]}
     >
       {/* Текст остаётся в разметке, чтобы при загрузке размер кнопки не менялся. */}

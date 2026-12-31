@@ -21,6 +21,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { blockedProps } from '@/lib/a11y';
 import { opacity, radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -270,7 +271,7 @@ function Message({ id, options, leaving, menuHeight, leave, remove }: MessagePro
           accessibilityRole="button"
           aria-label={actionLabel}
           aria-busy={running}
-          aria-disabled={running}
+          {...blockedProps(running)}
           onPress={act}
           style={({ pressed: touched }) => [
             styles.action,

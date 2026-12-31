@@ -243,6 +243,33 @@ describe('действие', () => {
     },
   );
 
+  test('исключение в onAction не лишает кнопку нажатий', async () => {
+    const onAction = jest.fn().mockImplementationOnce(() => {
+      throw new Error('сбой');
+    });
+    const { container } = await renderUI(app());
+    await show({ actionLabel: 'Отменить', onAction });
+    await expect(press(action(container))).rejects.toThrow('сбой');
+    await press(action(container));
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  test('ответ про озвучивание, пришедший после нажатия, отсчёт не запускает', async () => {
+    let answer = (_enabled: boolean) => {};
+    screenReader.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { container } = await renderUI(app());
+    await show({ actionLabel: 'Отменить', onAction: () => deferred().promise });
+    await press(action(container));
+    await act(async () => answer(false));
+    await wait(60000);
+    expect(staying(container)).toBe(true);
+  });
+
   test('действие само показывает следующее сообщение', async () => {
     const { container } = await renderUI(app());
     await show({

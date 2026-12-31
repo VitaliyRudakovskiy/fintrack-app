@@ -31,5 +31,8 @@ describe.each(['screen', 'inline'] as const)('%s', (variant) => {
     expect(byText(container, 'Не удалось загрузить')).toHaveLength(1);
     await press(button);
     expect(onRetry).not.toHaveBeenCalled();
+    // Настоящий disabled в вебе снял бы фокус, и повторить второй раз с клавиатуры не вышло бы.
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(button.props.onStartShouldSetResponder()).toBe(true);
   });
 });

@@ -66,6 +66,16 @@ test('действие: область 44, нажатие вызывает onAct
   expect(onAction).toHaveBeenCalledTimes(1);
 });
 
+test('если тексту рядом с действием тесно, действие уходит под него целиком', async () => {
+  const { container } = await renderUI(
+    <ErrorBanner message={TEXT} actionLabel="Повторить" onAction={() => {}} />,
+  );
+  expect(flatStyle(byRole(container, 'alert')[0]).flexWrap).toBe('wrap');
+  const [message] = byText(container, TEXT);
+  expect(message.parent && flatStyle(message.parent)).toMatchObject({ flexBasis: 110, minWidth: 0 });
+  expect(flatStyle(byRole(container, 'button')[0]).maxWidth).toBe('100%');
+});
+
 test('подпись без onAction кнопку не рисует', async () => {
   const { container } = await renderUI(<ErrorBanner message={TEXT} actionLabel="Взять" />);
   expect(byRole(container, 'button')).toHaveLength(0);

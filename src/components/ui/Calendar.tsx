@@ -52,7 +52,7 @@ export function Calendar({ value, onChange, maxDate, minDate }: CalendarProps) {
         <IconButton
           icon="caret-left"
           accessibilityLabel="Предыдущий месяц"
-          disabled={minDate !== undefined && range(previous).to < minDate}
+          blocked={minDate !== undefined && range(previous).to < minDate}
           onPress={() => setMonth(previous)}
         />
         <View aria-live="polite" style={styles.title}>
@@ -63,7 +63,7 @@ export function Calendar({ value, onChange, maxDate, minDate }: CalendarProps) {
         <IconButton
           icon="caret-right"
           accessibilityLabel="Следующий месяц"
-          disabled={maxDate !== undefined && range(next).from > maxDate}
+          blocked={maxDate !== undefined && range(next).from > maxDate}
           onPress={() => setMonth(next)}
         />
       </View>

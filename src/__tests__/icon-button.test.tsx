@@ -60,6 +60,18 @@ test('нажатие срабатывает, а у неактивной нет',
   expect(flatStyle(button).opacity).toBe(0.4);
 });
 
+test('blocked: вид неактивной, но настоящего disabled нет, иначе в вебе пропал бы фокус', async () => {
+  const { container } = await renderUI(
+    <IconButton icon="plus" accessibilityLabel="Добавить" blocked onPress={onPress} />,
+  );
+  const [button] = byRole(container, 'button');
+  await press(button);
+  expect(onPress).not.toHaveBeenCalled();
+  expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+  expect(flatStyle(button).opacity).toBe(0.4);
+  expect(button.props.onStartShouldSetResponder()).toBe(true);
+});
+
 test('нажатая кнопка бледнее, после отпускания вид возвращается', async () => {
   jest.useFakeTimers();
   try {

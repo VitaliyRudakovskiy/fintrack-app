@@ -52,19 +52,27 @@ type Swipe = {
   ms?: number;
   /** Система забрала жест, отпускания нет. */
   interrupted?: boolean;
+  /** Палец ещё на экране. */
+  held?: boolean;
+  /** Точка, через которую палец прошёл на полпути. */
+  via?: { dx?: number; dy?: number };
 };
 
 /** Протяжка через PanResponder узла; false, если узел её не взял. */
 export async function swipe(
   node: TestInstance,
-  { dx = 0, dy = 0, ms = 1000, interrupted = false }: Swipe,
+  { dx = 0, dy = 0, ms = 1000, interrupted = false, held = false, via }: Swipe,
 ): Promise<boolean> {
   const STEPS = 10;
   // PanResponder берёт координаты отсюда, а не из nativeEvent.
   const event = (step: number) => {
+    const along = (end: number, middle: number | undefined, part: number) => {
+      if (middle === undefined) return end * part;
+      return part < 0.5 ? middle * part * 2 : middle + (end - middle) * (part - 0.5) * 2;
+    };
     const at = (index: number) => ({
-      x: 100 + (dx * index) / STEPS,
-      y: 100 + (dy * index) / STEPS,
+      x: 100 + along(dx, via && (via.dx ?? 0), index / STEPS),
+      y: 100 + along(dy, via && (via.dy ?? 0), index / STEPS),
       time: 1 + (ms * index) / STEPS,
     });
     const [start, previous, current] = [at(0), at(Math.max(0, step - 1)), at(step)];
@@ -105,6 +113,7 @@ export async function swipe(
         if (taken) pan.onResponderGrant(event(step));
       }
     }
+    if (held) return;
     if (taken && interrupted) pan.onResponderTerminate(event(STEPS));
     else if (taken) pan.onResponderRelease(event(STEPS));
   });

@@ -1,22 +1,37 @@
 // Платформенные файлы проверены отдельно; здесь то, что компоненты их действительно подключают.
-import { act, useLayoutEffect, type ComponentRef } from 'react';
+import { act, useEffect, useLayoutEffect, type ComponentRef } from 'react';
 import type { ScrollView, View } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import { AmountText } from '@/components/ui/AmountText';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Chip, ChipRow } from '@/components/ui/Chip';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { widthBeforePaint } from '@/components/ui/layoutWidth';
 import { NumericKeypad } from '@/components/ui/NumericKeypad';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { SnackbarProvider, useSnackbar } from '@/components/ui/Snackbar';
 import { TextField } from '@/components/ui/TextField';
 import { useDragScroll } from '@/components/ui/useDragScroll';
 import { useKeypadKeyboard } from '@/components/ui/useKeypadKeyboard';
+import { useFirstFocus } from '@/lib/firstFocus';
 import { byRole, byText, flatStyle, renderUI } from '@/test-utils/render';
 
 jest.mock('@/components/ui/useKeypadKeyboard', () => ({ useKeypadKeyboard: jest.fn() }));
 jest.mock('@/components/ui/keypadStyle', () =>
   jest.requireActual('@/components/ui/keypadStyle.web'),
 );
+jest.mock('@/components/ui/gestureStyle', () =>
+  jest.requireActual('@/components/ui/gestureStyle.web'),
+);
+jest.mock('@/components/ui/snackbarTiming', () =>
+  jest.requireActual('@/components/ui/snackbarTiming.web'),
+);
+jest.mock('@/lib/firstFocus', () => ({ useFirstFocus: jest.fn() }));
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 jest.mock('@/lib/spaceKey', () => jest.requireActual('@/lib/spaceKey.web'));
 jest.mock('@/lib/fieldA11y', () => jest.requireActual('@/lib/fieldA11y.web'));
 jest.mock('@/components/ui/useDragScroll', () => ({
@@ -140,5 +155,81 @@ describe('TextField', () => {
       <TextField label="Логин" value="" autoComplete="username" onChangeText={onChange} />,
     );
     expect(input(container).props.autoComplete).toBe('username');
+  });
+});
+
+const byId = (container: TestInstance, testID: string) =>
+  container.queryAll((node) => node.props.testID === testID)[0];
+const scrollStyle = (container: TestInstance) =>
+  flatStyle(container.queryAll((node) => node.type === 'RCTScrollView')[0]);
+
+test('BottomSheet: протяжка шапки и прокрутка содержимого не достаются странице', async () => {
+  const { container } = await renderUI(
+    <BottomSheet visible title="Фильтры" onClose={() => {}}>
+      {null}
+    </BottomSheet>,
+  );
+  expect(flatStyle(byId(container, 'sheet-header'))).toMatchObject({ touchAction: 'none' });
+  expect(scrollStyle(container)).toMatchObject({ overscrollBehavior: 'contain' });
+});
+
+test('ConfirmDialog: прокрутка не достаётся странице, первый фокус отдан заголовку', async () => {
+  let target: unknown;
+  jest.mocked(useFirstFocus).mockImplementation((ref) => {
+    useLayoutEffect(() => {
+      target = ref.current;
+    });
+  });
+  const { container } = await renderUI(
+    <ConfirmDialog
+      visible
+      title="Удалить?"
+      message="Восстановить нельзя."
+      confirmLabel="Удалить"
+      confirmVariant="danger"
+      cancelLabel="Оставить"
+      onConfirm={() => {}}
+      onCancel={() => {}}
+    />,
+  );
+  expect(scrollStyle(container)).toMatchObject({ overscrollBehavior: 'contain' });
+  expect(target).toMatchObject({ props: { testID: 'dialog-title' } });
+});
+
+describe('Snackbar', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function Show() {
+    const { show } = useSnackbar();
+    useEffect(() => show({ message: 'Расход записан', tone: 'success' }), [show]);
+    return null;
+  }
+  const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
+
+  test('протяжка не прокручивает страницу, курсор держит отсчёт', async () => {
+    const { container } = await renderUI(
+      <SnackbarProvider>
+        <Show />
+      </SnackbarProvider>,
+    );
+    const message = () => byId(container, 'snackbar');
+    expect(flatStyle(message())).toMatchObject({ touchAction: 'none', userSelect: 'none' });
+
+    await act(async () =>
+      message().props.onPointerEnter({ nativeEvent: { pointerType: 'mouse' } }),
+    );
+    await wait(60000);
+    expect(flatStyle(message()).pointerEvents).toBe('auto');
+
+    await act(async () => message().props.onPointerLeave());
+    await wait(5999);
+    expect(flatStyle(message()).pointerEvents).toBe('auto');
+    await wait(1);
+    expect(flatStyle(message()).pointerEvents).toBe('none');
   });
 });

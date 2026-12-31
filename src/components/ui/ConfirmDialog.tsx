@@ -2,6 +2,7 @@ import { useEffect, useRef, type ComponentRef } from 'react';
 import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useFirstFocus } from '@/lib/firstFocus';
 import { radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -25,6 +26,7 @@ type ConfirmDialogProps = {
   /**
    * Второй раз не вызывается, пока первый не закончился. Конец: завершился промис,
    * loading вернулся в false, пришёл новый error или окно закрылось.
+   * loading передавать и вместе с промисом: без него окно можно закрыть посреди действия.
    */
   onConfirm: () => void | Promise<unknown>;
   /** Кнопка отмены, Escape и «Назад»; при loading не вызывается. */
@@ -53,6 +55,11 @@ function Dialog({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const heading = useRef<ComponentRef<typeof View>>(null);
+
+  // На кнопке подтверждения удержанный Enter сразу нажал бы её,
+  // а сам браузер первой выбирает область прокрутки.
+  useFirstFocus(heading);
 
   // Второе нажатие может прийти раньше, чем родитель перерисует loading.
   const running = useRef<object | null>(null);
@@ -103,8 +110,7 @@ function Dialog({
             style={[styles.scroll, containedScrollStyle]}
             contentContainerStyle={styles.text}
           >
-            {/* Первый фокус в вебе: на кнопке подтверждения удержанный Enter сразу нажал бы её. */}
-            <View testID="dialog-title" tabIndex={-1} style={styles.title}>
+            <View ref={heading} testID="dialog-title" tabIndex={-1} style={styles.title}>
               <AppText variant="amountSmall" accessibilityRole="header">
                 {title}
               </AppText>
@@ -125,7 +131,7 @@ function Dialog({
             <Button
               title={cancelLabel}
               variant="soft"
-              disabled={loading}
+              blocked={loading}
               fullWidth
               onPress={cancel}
             />

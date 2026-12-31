@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { selectionProps } from '@/lib/a11y';
+import { selectionProps, spokenSelectedProps } from '@/lib/a11y';
 import { opacity, spacing } from '@/theme/layout';
 
 import { AppText } from './AppText';
@@ -42,6 +42,7 @@ export function ListRow({
   const selected = trailing === 'check';
   const mark =
     trailing === 'none' || (trailing === 'chevron' && !onPress) ? null : TRAILING[trailing];
+  const label = [title, subtitle, value].filter(Boolean).join(', ');
   const height = { minHeight: subtitle ? HEIGHT_WITH_SUBTITLE : HEIGHT };
 
   const content = (
@@ -72,7 +73,10 @@ export function ListRow({
 
   if (!onPress) {
     return (
-      <View aria-selected={selected || undefined} style={[styles.row, height]}>
+      <View
+        {...(selected ? spokenSelectedProps(label) : undefined)}
+        style={[styles.row, height]}
+      >
         {content}
       </View>
     );
@@ -81,7 +85,7 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole="button"
-      aria-label={[title, subtitle, value].filter(Boolean).join(', ')}
+      aria-label={label}
       {...(selected ? selectionProps(true) : undefined)}
       onPress={onPress}
       style={({ pressed }) => [styles.row, height, pressed && styles.pressed]}
