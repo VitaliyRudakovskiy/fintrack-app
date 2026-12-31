@@ -12,6 +12,7 @@ import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { queryClient } from '@/api/queryClient';
+import { SnackbarProvider } from '@/components/ui/Snackbar';
 import { setupAppFocus } from '@/lib/appFocus';
 import { FontsLoadedContext, fontMap } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -62,7 +63,9 @@ function RootNavigator() {
   return (
     <FontsLoadedContext value={fontsLoaded}>
       <NavigationThemeProvider value={navigationTheme}>
-        <Stack screenOptions={{ headerShown: false }} />
+        <SnackbarProvider>
+          <Stack screenOptions={{ headerShown: false }} />
+        </SnackbarProvider>
         {/* Не auto: он смотрит на схему устройства, а не на выбранный режим. */}
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       </NavigationThemeProvider>
