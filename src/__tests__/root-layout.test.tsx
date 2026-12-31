@@ -7,7 +7,7 @@ import { useFonts } from 'expo-font';
 import { useTheme as useNavigationTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { act } from 'react';
+import { act, useEffect as mockUseEffect } from 'react';
 import { AppState, StyleSheet, useColorScheme } from 'react-native';
 import { createRoot } from 'test-renderer';
 
@@ -18,6 +18,7 @@ import { useFontsLoaded as mockUseFontsLoaded } from '@/theme/fonts';
 let mockNavigationTheme: ReturnType<typeof useNavigationTheme>;
 let mockFontsLoaded: boolean | undefined;
 let mockQueryClient: QueryClient | undefined;
+const mockMounted: string[] = [];
 
 // Настоящему Stack нужен контейнер навигации, а проверяется только переданная ему тема.
 jest.mock('expo-router', () => {
@@ -30,12 +31,18 @@ jest.mock('expo-router', () => {
       mockNavigationTheme = actual.useTheme();
       mockFontsLoaded = mockUseFontsLoaded();
       mockQueryClient = mockUseQueryClient();
+      mockUseEffect(() => void mockMounted.push('экраны'), []);
       return null;
     },
   };
 });
 
-jest.mock('expo-status-bar', () => ({ StatusBar: jest.fn(() => null) }));
+jest.mock('expo-status-bar', () => ({
+  StatusBar: jest.fn(function MockStatusBar() {
+    mockUseEffect(() => void mockMounted.push('статус-бар'), []);
+    return null;
+  }),
+}));
 
 jest.mock('expo-font', () => ({ useFonts: jest.fn(() => [true, null]) }));
 
@@ -95,6 +102,13 @@ test('навигатор и статус-бар меняются вместе с
     },
   });
   expect(jest.mocked(StatusBar).mock.lastCall?.[0]).toMatchObject({ style: 'light' });
+});
+
+test('общий StatusBar подключается раньше экранов: действует последний', async () => {
+  mockMounted.length = 0;
+  const root = createRoot();
+  await act(async () => root.render(<RootLayout />));
+  expect(mockMounted).toEqual(['статус-бар', 'экраны']);
 });
 
 test('экраны внутри Stack получают общий клиент запросов', async () => {

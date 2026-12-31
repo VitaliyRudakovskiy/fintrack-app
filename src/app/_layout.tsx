@@ -63,11 +63,12 @@ function RootNavigator() {
   return (
     <FontsLoadedContext value={fontsLoaded}>
       <NavigationThemeProvider value={navigationTheme}>
+        {/* Не auto: он смотрит на схему устройства, а не на выбранный режим.
+            Стоит до экранов: из нескольких StatusBar действует последний. */}
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <SnackbarProvider>
           <Stack screenOptions={{ headerShown: false }} />
         </SnackbarProvider>
-        {/* Не auto: он смотрит на схему устройства, а не на выбранный режим. */}
-        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       </NavigationThemeProvider>
     </FontsLoadedContext>
   );

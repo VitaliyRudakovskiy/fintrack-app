@@ -14,3 +14,4 @@ export { default as Snackbar } from './Snackbar.demo';
 export { default as ErrorBanner } from './ErrorBanner.demo';
 export { default as Avatar } from './Avatar.demo';
 export { default as ListRow } from './ListRow.demo';
+export { default as Screen } from './Screen.demo';
