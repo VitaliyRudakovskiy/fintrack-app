@@ -17,7 +17,8 @@ const FAMILIES: Record<Weight, FontFamily> = {
   '600': 'GolosText_600SemiBold',
 };
 
-// Имена совпадают со стилями макета, кроме tileLabelSelected: в макете это tileLabel с весом 600.
+// Имена совпадают со стилями макета, кроме двух: tileLabelSelected это tileLabel с весом 600,
+// tabIdle это tab с весом 500.
 const typography = {
   amountInput: { fontSize: 64, lineHeight: 70, weight: '600', letterSpacing: -2 },
   amountHero: { fontSize: 56, lineHeight: 62, weight: '600', letterSpacing: -1.8 },
@@ -31,6 +32,7 @@ const typography = {
   label: { fontSize: 15, lineHeight: 20, weight: '500' },
   caption: { fontSize: 14, lineHeight: 20, weight: '400' },
   tab: { fontSize: 11, lineHeight: 13, weight: '600' },
+  tabIdle: { fontSize: 11, lineHeight: 13, weight: '500' },
   key: { fontSize: 26, lineHeight: 31, weight: '500' },
   labelStrong: { fontSize: 15, lineHeight: 20, weight: '600' },
   labelText: { fontSize: 15, lineHeight: 20, weight: '400' },

@@ -18,13 +18,15 @@ type IconProps = {
   size?: number;
   color?: IconColor;
   filled?: boolean;
+  /** Толще обычного; у залитого значка не действует. */
+  weight?: 'bold';
 };
 
 const icons: Readonly<Record<string, PhosphorIcon>> = { ...interfaceIcons, ...categoryIcons };
 
 const isHex = (color: IconColor): color is `#${string}` => color.startsWith('#');
 
-export function Icon({ name, size = 24, color = 'ink', filled = false }: IconProps) {
+export function Icon({ name, size = 24, color = 'ink', filled = false, weight }: IconProps) {
   const { colors } = useTheme();
   const Glyph =
     name && Object.hasOwn(icons, name) ? icons[name] : categoryIcons['dots-three-outline'];
@@ -39,7 +41,7 @@ export function Icon({ name, size = 24, color = 'ink', filled = false }: IconPro
       <Glyph
         size={size}
         color={isHex(color) ? color : colors[color]}
-        weight={filled ? 'fill' : 'regular'}
+        weight={filled ? 'fill' : (weight ?? 'regular')}
       />
     </View>
   );

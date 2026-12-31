@@ -86,6 +86,11 @@ test('size, filled, цвет из темы и hex доходят до значк
   expect(glyph(container).props.color).toBe('#8A3B5C');
 });
 
+test('weight bold меняет начертание', async () => {
+  const { container } = await renderUI(<Icon name="plus" weight="bold" />);
+  expect(glyph(container).props.testID).toBe('phosphor-react-native-plus-bold');
+});
+
 test('значок скрыт от программ озвучивания', async () => {
   const { container } = await renderUI(<Icon name="house" />);
   expect(container.queryAll(() => true)[0].props).toMatchObject({
