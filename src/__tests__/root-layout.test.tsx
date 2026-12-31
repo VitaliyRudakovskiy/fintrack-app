@@ -20,6 +20,8 @@ import { createRoot } from 'test-renderer';
 
 import { queryClient } from '@/api/queryClient';
 import RootLayout from '@/app/_layout';
+import { getItem } from '@/lib/storage';
+import type { ReadResult } from '@/lib/storageKeys';
 import { useFontsLoaded as mockUseFontsLoaded } from '@/theme/fonts';
 
 let mockNavigationTheme: ReturnType<typeof useNavigationTheme>;
@@ -43,9 +45,13 @@ jest.mock('expo-router', () => {
     ThemeProvider: actual.ThemeProvider,
     DarkTheme: actual.DarkTheme,
     DefaultTheme: actual.DefaultTheme,
-    Stack: Object.assign(MockStack, { Screen: () => null }),
+    Stack: Object.assign(MockStack, { Screen: () => null, Protected: () => null }),
   };
 });
+
+jest.mock('@/lib/storage', () => ({
+  getItem: jest.fn(async () => ({ ok: true, value: null })),
+}));
 
 jest.mock('expo-status-bar', () => ({
   StatusBar: jest.fn(function MockStatusBar() {
@@ -64,6 +70,7 @@ jest.mock('expo-splash-screen', () => ({
 const deviceScheme = jest.mocked(useColorScheme);
 const fonts = jest.mocked(useFonts);
 const hideSplash = jest.mocked(SplashScreen.hideAsync);
+const readToken = jest.mocked(getItem);
 
 const preventCallsOnImport = jest.mocked(SplashScreen.preventAutoHideAsync).mock.calls.length;
 const appStateListeners = jest
@@ -127,12 +134,26 @@ test('экраны внутри Stack получают общий клиент �
   expect(mockQueryClient).toBe(queryClient);
 });
 
-test('каждый маршрут описан в Stack', async () => {
+type StackChild = { name: string; guard?: boolean; redirectTo?: string; children?: ReactNode };
+
+/** Маршруты и условие, при котором каждый открыт. */
+function screensOf(nodes: ReactNode, access = 'всем'): [name: string, access: string][] {
+  return Children.toArray(nodes).flatMap((node) => {
+    if (!isValidElement<StackChild>(node)) return [];
+    const { name, guard, redirectTo, children } = node.props;
+    if (guard === undefined) return [[name, access]];
+    return screensOf(children, guard ? 'сейчас' : `иначе ${redirectTo}`);
+  });
+}
+
+test.each([
+  [null, 'иначе (auth)', 'сейчас'],
+  ['token-1', 'сейчас', 'иначе (tabs)'],
+])('токен %s: каждый маршрут описан в Stack и закрыт', async (value, inside, login) => {
+  readToken.mockResolvedValueOnce({ ok: true, value });
   const root = createRoot();
   await act(async () => root.render(<RootLayout />));
-  const declared = Children.toArray(mockScreens).map((screen) =>
-    isValidElement<{ name: string }>(screen) ? screen.props.name : screen,
-  );
+  const access = Object.fromEntries(screensOf(mockScreens));
   // Вложенный layout описывает свои маршруты сам, в корне от него только имя папки.
   const files = requireContext(`${process.cwd()}/src/app`)
     .keys()
@@ -143,7 +164,12 @@ test('каждый маршрут описан в Stack', async () => {
         .replace(/^(\([^/]+\))\/.*$/, '$1'),
     );
   const routes = new Set(files.filter((name) => name !== '_layout'));
-  expect(declared.toSorted()).toEqual([...routes].toSorted());
+  expect(access).toEqual({
+    ...Object.fromEntries([...routes].map((name) => [name, inside])),
+    '(auth)': login,
+    // Витрина компонентов, в готовой сборке она ведёт на «/».
+    'dev/components': 'всем',
+  });
 });
 
 test('при запуске подключается слежение за возвратом в приложение', () => {
@@ -193,6 +219,27 @@ describe('загрузка шрифта', () => {
       });
     },
   );
+
+  test.each([
+    ['шрифт, потом токен', ['font', 'token']],
+    ['токен, потом шрифт', ['token', 'font']],
+  ])('заставка ждёт и шрифт, и токен: %s', async (_name, order) => {
+    let answer!: (result: ReadResult) => void;
+    readToken.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fonts.mockReturnValue([false, null]);
+    const { container, render } = await renderLayout();
+
+    for (const step of order) {
+      expect(hideSplash).not.toHaveBeenCalled();
+      expect(mockFontsLoaded).toBeUndefined();
+      expect(container.queryAll(() => true)).toHaveLength(1);
+      if (step === 'font') fonts.mockReturnValue([true, null]);
+      else await act(async () => answer({ ok: true, value: 'token-1' }));
+      await render();
+    }
+    expect(mockFontsLoaded).toBe(true);
+    expect(hideSplash).toHaveBeenCalledTimes(1);
+  });
 
   test('после загрузки виден экран, заставка скрывается один раз', async () => {
     fonts.mockReturnValue([false, null]);

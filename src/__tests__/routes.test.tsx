@@ -1,20 +1,42 @@
 // Настоящие маршруты и навигатор: проверяется, что и поверх чего открывается.
 import { router } from 'expo-router';
 import { ExpoRoot } from 'expo-router/build/ExpoRoot';
-import { requireContext } from 'expo-router/build/testing-library/context-stubs';
+import { requireContextWithOverrides } from 'expo-router/build/testing-library/context-stubs';
 import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
+import { useSession } from '@/api/session';
+import ClosedGoalsScreen from '@/app/goals/closed';
+import { getItem } from '@/lib/storage';
 import { byRole, press } from '@/test-utils/render';
 
+jest.mock('@/lib/storage', () => ({
+  getItem: jest.fn(),
+  setItem: async () => true,
+  removeItem: async () => true,
+}));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 
-const context = requireContext(`${process.cwd()}/src/app`);
+const onSession = jest.fn<void, [ReturnType<typeof useSession>]>();
+
+/** Кнопки «Выйти» ещё нет: сеанс берётся с этого экрана. */
+function ClosedGoals() {
+  onSession(useSession());
+  return <ClosedGoalsScreen />;
+}
+
+const context = requireContextWithOverrides('src/app', { 'goals/closed': ClosedGoals });
 
 const SLIDE_UP = 'slide_from_bottom';
 const SLIDE_SIDE = 'slide_from_right';
 
 let root: ReturnType<typeof createRoot>;
+let token: string | null;
+
+beforeEach(() => {
+  token = 'token-1';
+  jest.mocked(getItem).mockImplementation(async () => ({ ok: true, value: token }));
+});
 
 async function open(location: string) {
   root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });
@@ -113,4 +135,32 @@ test('«+» открывает запись поверх раздела, дво�
   await press(find('button', 'Закрыть'));
   expect(title()).toEqual(['Накопления']);
   expect(activeTab()).toEqual(['Накопления']);
+});
+
+describe('вход', () => {
+  test.each(['/', '/operations', '/profile', '/goals/1', '/abc', '/login'])(
+    'без сеанса %s ведёт на вход, назад идти некуда',
+    async (path) => {
+      token = null;
+      await open(path);
+      expect(title()).toEqual(['Вход']);
+      expect(visible('tab')).toHaveLength(0);
+      expect(router.canGoBack()).toBe(false);
+    },
+  );
+
+  test('выход с вложенного экрана закрывает всё, что было открыто', async () => {
+    await open('/');
+    await press(find('tab', 'Отчёт'));
+    await act(async () => router.push('/goals/closed'));
+    await act(async () => onSession.mock.lastCall?.[0].signOut());
+    expect(title()).toEqual(['Вход']);
+    expect(router.canGoBack()).toBe(false);
+    expect(nested()).toHaveLength(0);
+  });
+
+  test('с сеансом вход недоступен', async () => {
+    await open('/login');
+    expect(title()).toEqual(['Главная']);
+  });
 });

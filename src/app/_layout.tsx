@@ -12,6 +12,7 @@ import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { queryClient } from '@/api/queryClient';
+import { SessionProvider, useSession } from '@/api/session';
 import { SnackbarProvider } from '@/components/ui/Snackbar';
 import { setupAppFocus } from '@/lib/appFocus';
 import { FontsLoadedContext, fontMap } from '@/theme/fonts';
@@ -30,7 +31,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <RootNavigator />
+        <SessionProvider>
+          <RootNavigator />
+        </SessionProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
@@ -38,8 +41,11 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { scheme, colors } = useTheme();
+  const { status } = useSession();
   const [fontsLoaded, fontsError] = useFonts(fontMap);
-  const ready = fontsLoaded || fontsError !== null;
+  // Без этого до ответа хранилища мелькнул бы вход или «Главная».
+  const ready = (fontsLoaded || fontsError !== null) && status !== 'loading';
+  const signedIn = status === 'signedIn';
 
   useEffect(() => {
     if (ready) {
@@ -74,22 +80,28 @@ function RootNavigator() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <SnackbarProvider>
           <Stack screenOptions={{ headerShown: false, title: 'FinTrack' }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="operation/new" options={FORM} />
-            <Stack.Screen name="deposit" options={FORM} />
-            <Stack.Screen name="opening-balance" options={FORM} />
-            <Stack.Screen name="savings/deposits" options={VIEW} />
-            <Stack.Screen name="goals/new" options={FORM} />
-            <Stack.Screen name="goals/closed" options={VIEW} />
-            <Stack.Screen name="goals/[id]/index" options={VIEW} />
-            <Stack.Screen name="goals/[id]/edit" options={FORM} />
-            <Stack.Screen name="goals/[id]/deposits" options={VIEW} />
-            <Stack.Screen name="profile" options={VIEW} />
-            <Stack.Screen name="categories/index" options={VIEW} />
-            <Stack.Screen name="categories/new" options={FORM} />
-            <Stack.Screen name="categories/[id]" options={FORM} />
-            <Stack.Screen name="categories/presets" options={FORM} />
-            <Stack.Screen name="+not-found" />
+            {/* Новый маршрут добавлять внутрь Protected: вне его он открыт и без входа. */}
+            <Stack.Protected guard={signedIn} redirectTo="(auth)">
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="operation/new" options={FORM} />
+              <Stack.Screen name="deposit" options={FORM} />
+              <Stack.Screen name="opening-balance" options={FORM} />
+              <Stack.Screen name="savings/deposits" options={VIEW} />
+              <Stack.Screen name="goals/new" options={FORM} />
+              <Stack.Screen name="goals/closed" options={VIEW} />
+              <Stack.Screen name="goals/[id]/index" options={VIEW} />
+              <Stack.Screen name="goals/[id]/edit" options={FORM} />
+              <Stack.Screen name="goals/[id]/deposits" options={VIEW} />
+              <Stack.Screen name="profile" options={VIEW} />
+              <Stack.Screen name="categories/index" options={VIEW} />
+              <Stack.Screen name="categories/new" options={FORM} />
+              <Stack.Screen name="categories/[id]" options={FORM} />
+              <Stack.Screen name="categories/presets" options={FORM} />
+              <Stack.Screen name="+not-found" />
+            </Stack.Protected>
+            <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
             <Stack.Screen name="dev/components" />
           </Stack>
         </SnackbarProvider>
