@@ -43,7 +43,8 @@ const light = {
 } as const;
 
 export type ColorName = keyof typeof light;
-export type Palette = Readonly<Record<ColorName, string>>;
+export type HexColor = `#${string}`;
+export type Palette = Readonly<Record<ColorName, HexColor>>;
 export type ColorScheme = 'light' | 'dark';
 
 const dark: Palette = {

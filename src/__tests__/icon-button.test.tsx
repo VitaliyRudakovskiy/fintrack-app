@@ -1,7 +1,7 @@
-import type { ComponentProps } from 'react';
+import { act, type ComponentProps } from 'react';
 
 import { IconButton } from '@/components/ui/IconButton';
-import { byRole, flatStyle, press, renderUI } from '@/test-utils/render';
+import { byRole, flatStyle, press, pressIn, pressOut, renderUI } from '@/test-utils/render';
 
 type OptionalKeys<T> = { [K in keyof T]-?: undefined extends T[K] ? K : never }[keyof T];
 type LabelIsRequired =
@@ -58,4 +58,24 @@ test('нажатие срабатывает, а у неактивной нет',
   expect(onPress).toHaveBeenCalledTimes(1);
   expect(button.props.accessibilityState).toMatchObject({ disabled: true });
   expect(flatStyle(button).opacity).toBe(0.4);
+});
+
+test('нажатая кнопка бледнее, после отпускания вид возвращается', async () => {
+  jest.useFakeTimers();
+  try {
+    const { container } = await renderUI(
+      <IconButton icon="plus" accessibilityLabel="Добавить" onPress={onPress} />,
+    );
+    const [node] = byRole(container, 'button');
+    expect(flatStyle(node).opacity).toBeUndefined();
+
+    await pressIn(node);
+    expect(flatStyle(byRole(container, 'button')[0]).opacity).toBe(0.7);
+
+    await pressOut(node);
+    await act(async () => jest.runAllTimers());
+    expect(flatStyle(byRole(container, 'button')[0]).opacity).toBeUndefined();
+  } finally {
+    jest.useRealTimers();
+  }
 });

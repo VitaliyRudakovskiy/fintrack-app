@@ -31,3 +31,16 @@ export const flatStyle = (node: TestInstance) => StyleSheet.flatten(node.props.s
 /** Нажатие на host-узел: Pressable сам решает, вызывать ли onPress. */
 export const press = (node: TestInstance) =>
   act(async () => node.props.onClick({ nativeEvent: {} }));
+
+const touch = () => ({
+  persist: () => {},
+  currentTarget: { measure: () => {} },
+  nativeEvent: { pageX: 0, pageY: 0 },
+});
+
+/** Палец на экране: без pressOut остаются нажатое состояние и таймер долгого нажатия. */
+export const pressIn = (node: TestInstance) =>
+  act(async () => node.props.onResponderGrant(touch()));
+
+export const pressOut = (node: TestInstance) =>
+  act(async () => node.props.onResponderRelease(touch()));

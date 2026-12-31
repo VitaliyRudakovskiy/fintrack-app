@@ -105,6 +105,10 @@ describe('цвет категории', () => {
     expect(categoryColor(hex, 'light')).toBe(hex);
   });
 
+  test('строка не в виде hex заменяется цветом «другое»', () => {
+    expect(categoryColor('red', 'dark')).toBe('#A9B7B0');
+  });
+
   test('цвета вне cat-* не подменяются', () => {
     expect(categoryColor('#14211D', 'dark')).toBe('#14211D');
   });

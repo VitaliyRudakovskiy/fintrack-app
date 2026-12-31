@@ -5,10 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sections } from '@/components/ui/__demo__/sections';
 import { AppText } from '@/components/ui/AppText';
 import type { ColorScheme } from '@/theme/colors';
-import { radius, spacing } from '@/theme/layout';
+import { radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
-
-const MIN_TOUCH = 44;
 
 const THEMES: readonly { scheme: ColorScheme; title: string }[] = [
   { scheme: 'light', title: 'Светлая' },
@@ -143,8 +141,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   back: {
-    minWidth: MIN_TOUCH,
-    minHeight: MIN_TOUCH,
+    minWidth: touchTarget,
+    minHeight: touchTarget,
     justifyContent: 'center',
   },
   title: {
@@ -157,8 +155,8 @@ const styles = StyleSheet.create({
     gap: spacing['space-8'],
   },
   theme: {
-    minWidth: MIN_TOUCH,
-    minHeight: MIN_TOUCH,
+    minWidth: touchTarget,
+    minHeight: touchTarget,
     justifyContent: 'center',
     paddingHorizontal: spacing['space-12'],
     borderRadius: radius['r-control'],
@@ -170,7 +168,7 @@ const styles = StyleSheet.create({
     padding: spacing['space-20'],
   },
   row: {
-    minHeight: MIN_TOUCH,
+    minHeight: touchTarget,
     justifyContent: 'center',
     paddingVertical: spacing['space-12'],
     borderBottomWidth: StyleSheet.hairlineWidth,

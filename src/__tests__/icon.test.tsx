@@ -94,6 +94,11 @@ test('значок скрыт от программ озвучивания', asy
   });
 });
 
+test('значок скрыт от озвучивания: в вебе для этого нужен именно aria-hidden', async () => {
+  const { container } = await renderUI(<Icon name="house" />);
+  expect(container.queryAll(() => true)[0].props['aria-hidden']).toBe(true);
+});
+
 test('из корня phosphor-react-native берутся только типы', () => {
   // Типов Node в проекте нет, поэтому нужные функции описаны здесь.
   const { readdirSync, readFileSync } = jest.requireActual<{

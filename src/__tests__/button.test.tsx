@@ -1,8 +1,9 @@
+import { act } from 'react';
 import { ActivityIndicator, useColorScheme } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import { Button, type ButtonVariant } from '@/components/ui/Button';
-import { byRole, byText, flatStyle, press, renderUI } from '@/test-utils/render';
+import { byRole, byText, flatStyle, press, pressIn, pressOut, renderUI } from '@/test-utils/render';
 
 jest.mock('react-native/Libraries/Components/ActivityIndicator/ActivityIndicator', () => ({
   __esModule: true,
@@ -114,4 +115,22 @@ test.each([false, true])('имя для озвучивания, loading %s', asy
     <Button title="100" loading={loading} accessibilityLabel="Добавить 100" onPress={onPress} />,
   );
   expect(button(container).props.accessibilityLabel).toBe('Добавить 100');
+});
+
+test('нажатая кнопка бледнее, после отпускания вид возвращается', async () => {
+  jest.useFakeTimers();
+  try {
+    const { container } = await renderUI(<Button title="100" onPress={onPress} />);
+    const [node] = byRole(container, 'button');
+    expect(flatStyle(node).opacity).toBeUndefined();
+
+    await pressIn(node);
+    expect(flatStyle(byRole(container, 'button')[0]).opacity).toBe(0.7);
+
+    await pressOut(node);
+    await act(async () => jest.runAllTimers());
+    expect(flatStyle(byRole(container, 'button')[0]).opacity).toBeUndefined();
+  } finally {
+    jest.useRealTimers();
+  }
 });
