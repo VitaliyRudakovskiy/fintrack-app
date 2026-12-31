@@ -19,3 +19,4 @@ export { default as EmptyState } from './EmptyState.demo';
 export { default as Skeleton } from './Skeleton.demo';
 export { default as LoadError } from './LoadError.demo';
 export { default as Calendar } from './Calendar.demo';
+export { default as NoteInput } from './NoteInput.demo';
