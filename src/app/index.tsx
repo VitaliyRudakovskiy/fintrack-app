@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AppText } from '@/components/ui/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function StartScreen() {
@@ -7,7 +8,7 @@ export default function StartScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-      <Text style={{ color: colors.ink }}>FinTrack</Text>
+      <AppText variant="titleLarge">FinTrack</AppText>
     </View>
   );
 }

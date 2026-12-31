@@ -55,6 +55,14 @@ npm run lint
 npm test
 ```
 
+## Шрифт
+
+Файлы в `assets/fonts` собраны из пакета `@expo-google-fonts/golos-text` с правкой ширины цифр. После обновления пакета соберите их заново:
+
+```bash
+npm run fonts
+```
+
 ## Документы
 
 - [Правила проекта](docs/rules.md)

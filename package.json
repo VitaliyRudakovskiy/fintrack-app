@@ -6,8 +6,10 @@
     "@expo/metro-runtime": "~58.0.19",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
+    "expo-font": "~58.0.12",
     "expo-linking": "~58.0.18",
     "expo-router": "~58.1.2",
+    "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -17,6 +19,7 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
+    "@expo-google-fonts/golos-text": "^0.4.2",
     "@types/jest": "30.0.0",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
@@ -31,7 +34,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "fonts": "node scripts/build-fonts.js"
   },
   "private": true,
   "jest": {

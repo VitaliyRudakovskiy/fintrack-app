@@ -40,7 +40,11 @@ test.each([
   const container = await renderScreen();
 
   const [text] = container.queryAll((node) => node.children.includes('FinTrack'));
-  expect(StyleSheet.flatten(text.props.style)).toMatchObject({ color: ink });
+  expect(StyleSheet.flatten(text.props.style)).toMatchObject({
+    color: ink,
+    fontSize: 30,
+    lineHeight: 36,
+  });
   expect(StyleSheet.flatten(text.parent?.props.style)).toMatchObject({
     backgroundColor: background,
   });
