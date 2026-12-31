@@ -1,0 +1,51 @@
+import { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
+import { BackspaceIcon } from 'phosphor-react-native/src/icons/Backspace';
+import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
+import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
+import { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
+import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
+import { ChartBarIcon } from 'phosphor-react-native/src/icons/ChartBar';
+import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
+import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
+import { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
+import { CoinsIcon } from 'phosphor-react-native/src/icons/Coins';
+import { EyeIcon } from 'phosphor-react-native/src/icons/Eye';
+import { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
+import { HouseIcon } from 'phosphor-react-native/src/icons/House';
+import { ListBulletsIcon } from 'phosphor-react-native/src/icons/ListBullets';
+import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+import { NotePencilIcon } from 'phosphor-react-native/src/icons/NotePencil';
+import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
+import { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
+import { TagIcon } from 'phosphor-react-native/src/icons/Tag';
+import { UserIcon } from 'phosphor-react-native/src/icons/User';
+import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
+import { WifiSlashIcon } from 'phosphor-react-native/src/icons/WifiSlash';
+import { XIcon } from 'phosphor-react-native/src/icons/X';
+
+export const interfaceIcons = {
+  'caret-left': CaretLeftIcon,
+  'caret-right': CaretRightIcon,
+  'caret-down': CaretDownIcon,
+  x: XIcon,
+  plus: PlusIcon,
+  check: CheckIcon,
+  'check-circle': CheckCircleIcon,
+  eye: EyeIcon,
+  'eye-slash': EyeSlashIcon,
+  backspace: BackspaceIcon,
+  'arrow-right': ArrowRightIcon,
+  'calendar-blank': CalendarBlankIcon,
+  'note-pencil': NotePencilIcon,
+  'squares-four': SquaresFourIcon,
+  house: HouseIcon,
+  'list-bullets': ListBulletsIcon,
+  coins: CoinsIcon,
+  'chart-bar': ChartBarIcon,
+  tag: TagIcon,
+  circle: CircleIcon,
+  'warning-circle': WarningCircleIcon,
+  'wifi-slash': WifiSlashIcon,
+  user: UserIcon,
+  'magnifying-glass': MagnifyingGlassIcon,
+} as const;
