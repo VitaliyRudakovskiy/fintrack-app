@@ -11,3 +11,4 @@ export { default as CategoryTile } from './CategoryTile.demo';
 export { default as BottomSheet } from './BottomSheet.demo';
 export { default as ConfirmDialog } from './ConfirmDialog.demo';
 export { default as Snackbar } from './Snackbar.demo';
+export { default as ErrorBanner } from './ErrorBanner.demo';

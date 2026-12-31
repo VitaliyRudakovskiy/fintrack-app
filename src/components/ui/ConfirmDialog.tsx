@@ -7,6 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { AppText } from './AppText';
 import { Button } from './Button';
+import { ErrorBanner } from './ErrorBanner';
 import { containedScrollStyle } from './gestureStyle';
 
 const WIDTH = 350;
@@ -111,13 +112,7 @@ function Dialog({
             <AppText variant="bodyText" color="ink-2">
               {message}
             </AppText>
-            {error ? (
-              <View role="alert">
-                <AppText variant="captionBold" color="danger">
-                  {error}
-                </AppText>
-              </View>
-            ) : null}
+            {error ? <ErrorBanner message={error} /> : null}
           </ScrollView>
           <View style={styles.buttons}>
             <Button
