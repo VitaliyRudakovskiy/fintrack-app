@@ -1,0 +1,8 @@
+# Материалы проверок /ship-task
+.qa/
+
+# Секреты и локальные настройки
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
