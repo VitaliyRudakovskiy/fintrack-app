@@ -28,8 +28,10 @@ const LABELS: Partial<Record<MoneyKey, string>> = { ',': 'Запятая', backs
 type NumericKeypadProps = {
   /** Текст в формате applyKey, без пробелов между тысячами. */
   value: string;
+  /** Родитель обязан принять значение: следующая клавиша добавится уже к нему. */
   onChange: (next: string) => void;
   size?: 'regular' | 'compact';
+  /** Передавать и при открытой поверх панели: в вебе клавиатура слушает всё окно. */
   disabled?: boolean;
 };
 

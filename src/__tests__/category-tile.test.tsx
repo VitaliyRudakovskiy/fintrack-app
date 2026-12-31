@@ -1,9 +1,9 @@
-import type { ComponentProps } from 'react';
+import { act, type ComponentProps } from 'react';
 import { useColorScheme } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import { CategoryTile, TileGrid } from '@/components/ui/CategoryTile';
-import { byRole, byText, flatStyle, press, renderUI } from '@/test-utils/render';
+import { byRole, byText, flatStyle, press, pressIn, pressOut, renderUI } from '@/test-utils/render';
 
 const deviceScheme = jest.mocked(useColorScheme);
 const onPress = jest.fn();
@@ -124,4 +124,19 @@ describe('TileGrid', () => {
     const { container } = await renderUI(grid(count, rows));
     expect(shape(container)).toEqual(expected);
   });
+});
+
+test('CategoryTile бледнеет под пальцем', async () => {
+  jest.useFakeTimers();
+  try {
+    const { container } = await renderUI(tile());
+    expect(flatStyle(button(container)).opacity).toBeUndefined();
+    await pressIn(button(container));
+    expect(flatStyle(button(container)).opacity).toBe(0.7);
+    await pressOut(button(container));
+    await act(async () => jest.advanceTimersByTime(500));
+    expect(flatStyle(button(container)).opacity).toBeUndefined();
+  } finally {
+    jest.useRealTimers();
+  }
 });

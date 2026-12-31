@@ -1,9 +1,9 @@
-import type { ComponentProps } from 'react';
+import { act, type ComponentProps } from 'react';
 import { useColorScheme } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import { Chip, revealOffset } from '@/components/ui/Chip';
-import { byRole, byText, flatStyle, press, renderUI } from '@/test-utils/render';
+import { byRole, byText, flatStyle, press, pressIn, pressOut, renderUI } from '@/test-utils/render';
 
 const deviceScheme = jest.mocked(useColorScheme);
 const onPress = jest.fn();
@@ -118,4 +118,19 @@ describe('смещение ряда', () => {
   test('у чипа шире экрана видно начало', () => {
     expect(revealOffset({ ...viewport, start: 200, end: 700 })).toBe(180);
   });
+});
+
+test('Chip бледнеет под пальцем', async () => {
+  jest.useFakeTimers();
+  try {
+    const { container } = await renderUI(<Chip label="Сегодня" onPress={onPress} />);
+    expect(flatStyle(chip(container)).opacity).toBeUndefined();
+    await pressIn(chip(container));
+    expect(flatStyle(chip(container)).opacity).toBe(0.7);
+    await pressOut(chip(container));
+    await act(async () => jest.advanceTimersByTime(500));
+    expect(flatStyle(chip(container)).opacity).toBeUndefined();
+  } finally {
+    jest.useRealTimers();
+  }
 });

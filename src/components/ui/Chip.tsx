@@ -19,6 +19,7 @@ import { dragScrollStyle, useDragScroll } from './useDragScroll';
 
 const PADDING = 14;
 const GAP = 6;
+const GAP_BETWEEN = spacing['space-8'];
 const LABEL_MAX_WIDTH = 220;
 const LEFT_ICON_SIZE = 20;
 const CARET_SIZE = 14;
@@ -100,12 +101,15 @@ export function revealOffset({ current, viewport, start, end, inset }: Reveal): 
 const isSelected = (child: ReactNode) =>
   isValidElement<{ selected?: boolean }>(child) && child.props.selected === true;
 
+const keyOf = (item: ReactNode, index: number) =>
+  String((isValidElement(item) && item.key) || index);
+
 /** Ставится во всю ширину экрана: поля по бокам у ряда свои. */
 export function ChipRow({ children }: { children: ReactNode }) {
   const row = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
   const viewport = useRef(0);
-  const cells = useRef(new Map<number, { start: number; end: number }>());
+  const widths = useRef(new Map<string, number>());
   const revealed = useRef(false);
 
   useDragScroll(row);
@@ -113,9 +117,27 @@ export function ChipRow({ children }: { children: ReactNode }) {
   const items = Children.toArray(children);
   const selected = items.findIndex(isSelected);
 
+  /**
+   * Место считается по ширинам чипов до выбранного. Координата из onLayout устаревает:
+   * когда чип только сдвинулся, а размер прежний, браузер о нём не сообщает.
+   */
+  const selectedCell = () => {
+    if (selected === -1) return null;
+    let end = spacing['space-20'] - GAP_BETWEEN;
+    let start = end;
+    for (const [index, item] of items.slice(0, selected + 1).entries()) {
+      const width = widths.current.get(keyOf(item, index));
+      if (width === undefined) return null;
+      start = end + GAP_BETWEEN;
+      end = start + width;
+    }
+    return { start, end };
+  };
+
   const reveal = () => {
-    const cell = cells.current.get(selected);
-    if (revealed.current || !cell || viewport.current === 0) return;
+    if (revealed.current || viewport.current === 0) return;
+    const cell = selectedCell();
+    if (!cell) return;
     revealed.current = true;
     const x = revealOffset({
       ...cell,
@@ -127,7 +149,13 @@ export function ChipRow({ children }: { children: ReactNode }) {
   };
 
   // Выбор может прийти позже размеров, вместе с данными.
-  useEffect(reveal);
+  useEffect(() => {
+    const keys = new Set(items.map(keyOf));
+    for (const key of widths.current.keys()) {
+      if (!keys.has(key)) widths.current.delete(key);
+    }
+    reveal();
+  });
 
   return (
     <ScrollView
@@ -148,9 +176,9 @@ export function ChipRow({ children }: { children: ReactNode }) {
     >
       {items.map((item, index) => (
         <View
-          key={isValidElement(item) ? item.key : index}
-          onLayout={({ nativeEvent: { layout } }) => {
-            cells.current.set(index, { start: layout.x, end: layout.x + layout.width });
+          key={keyOf(item, index)}
+          onLayout={({ nativeEvent }) => {
+            widths.current.set(keyOf(item, index), nativeEvent.layout.width);
             reveal();
           }}
         >
@@ -187,7 +215,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   rowContent: {
-    gap: spacing['space-8'],
+    gap: GAP_BETWEEN,
     paddingHorizontal: spacing['space-20'],
     // Иначе прокрутка срежет обводку фокуса.
     paddingVertical: spacing['space-4'],
