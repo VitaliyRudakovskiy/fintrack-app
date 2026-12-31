@@ -14,8 +14,10 @@ import { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
 import { HouseIcon } from 'phosphor-react-native/src/icons/House';
 import { ListBulletsIcon } from 'phosphor-react-native/src/icons/ListBullets';
 import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
+import { MoonIcon } from 'phosphor-react-native/src/icons/Moon';
 import { NotePencilIcon } from 'phosphor-react-native/src/icons/NotePencil';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
+import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 import { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
 import { TagIcon } from 'phosphor-react-native/src/icons/Tag';
 import { UserIcon } from 'phosphor-react-native/src/icons/User';
@@ -48,4 +50,6 @@ export const interfaceIcons = {
   'wifi-slash': WifiSlashIcon,
   user: UserIcon,
   'magnifying-glass': MagnifyingGlassIcon,
+  moon: MoonIcon,
+  'sign-out': SignOutIcon,
 } as const;
