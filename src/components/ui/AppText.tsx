@@ -1,4 +1,4 @@
-import { Text, type TextProps } from 'react-native';
+import { Text, type TextProps, type TextStyle } from 'react-native';
 
 import type { ColorName } from '@/theme/colors';
 import { useFontsLoaded } from '@/theme/fonts';
@@ -13,7 +13,20 @@ type AppTextProps = Omit<TextProps, 'style' | 'allowFontScaling' | 'maxFontSizeM
   tabular?: boolean;
   /** Предел роста текста при увеличенном системном шрифте. */
   maxScale?: number;
+  /** Вместо размера стиля; высота строки и трекинг меняются в той же доле. */
+  fontSize?: number;
 };
+
+function resize(style: TextStyle, fontSize: number): TextStyle {
+  const { fontSize: base = fontSize, lineHeight, letterSpacing } = style;
+  const ratio = fontSize / base;
+  return {
+    ...style,
+    fontSize,
+    ...(lineHeight === undefined ? undefined : { lineHeight: lineHeight * ratio }),
+    ...(letterSpacing === undefined ? undefined : { letterSpacing: letterSpacing * ratio }),
+  };
+}
 
 export function AppText({
   variant,
@@ -21,17 +34,19 @@ export function AppText({
   align,
   tabular = false,
   maxScale,
+  fontSize,
   ...rest
 }: AppTextProps) {
   const { colors } = useTheme();
   const fontsLoaded = useFontsLoaded();
+  const style = textStyle(variant, fontsLoaded);
 
   return (
     <Text
       {...rest}
       maxFontSizeMultiplier={maxScale}
       style={[
-        textStyle(variant, fontsLoaded),
+        fontSize === undefined ? style : resize(style, fontSize),
         { color: colors[color] },
         align && { textAlign: align },
         tabular && { fontVariant: ['tabular-nums'] },
