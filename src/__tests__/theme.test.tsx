@@ -5,7 +5,10 @@ import { createRoot } from 'test-renderer';
 import { categoryColor } from '@/theme/category-color';
 import { palettes } from '@/theme/colors';
 import { radius, spacing } from '@/theme/layout';
+import { useDocumentColorScheme } from '@/theme/documentTheme';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+
+jest.mock('@/theme/documentTheme', () => ({ useDocumentColorScheme: jest.fn() }));
 
 // Значения выписаны из макета отдельно, чтобы опечатка в colors.ts роняла тест.
 const DESIGN: Record<string, [light: string, dark: string]> = {
@@ -163,6 +166,15 @@ describe('ThemeProvider', () => {
 
     await act(async () => theme.setMode('system'));
     expect(theme).toMatchObject({ mode: 'system', scheme: device });
+  });
+
+  test('страница в вебе получает выбранную схему, а не схему устройства', async () => {
+    const pageScheme = () => jest.mocked(useDocumentColorScheme).mock.lastCall?.[0];
+    deviceScheme.mockReturnValue('dark');
+    await renderTheme();
+    expect(pageScheme()).toBe('dark');
+    await act(async () => theme.setMode('light'));
+    expect(pageScheme()).toBe('light');
   });
 
   test('без схемы устройства тема светлая', async () => {

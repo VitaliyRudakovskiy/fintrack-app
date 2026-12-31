@@ -1,5 +1,5 @@
 import { act, type ComponentRef } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import { KeyboardArea } from '@/components/ui/KeyboardArea.web';
@@ -49,6 +49,16 @@ describe('RefreshScrollView', () => {
     await rerender(view(false));
     await wait(400);
     expect(look(container)).toEqual([0, -40]);
+  });
+
+  test('обновление уже идёт: после жеста индикатор возвращается на место ожидания', async () => {
+    const { container } = await renderUI(<RefreshScrollView refreshing onRefresh={onRefresh} />);
+    await wait(1000);
+    expect(look(container)).toEqual([1, 16]);
+    await act(async () => pull.mock.lastCall?.[1].onMove(10));
+    await act(async () => pull.mock.lastCall?.[1].onEnd());
+    await wait(1000);
+    expect(look(container)).toEqual([1, 16]);
   });
 
   test('без onRefresh индикатора нет', async () => {
@@ -123,6 +133,33 @@ describe('страница', () => {
     await change('resize', { height: 844, offsetTop: 0 });
     expect(flatStyle(area).paddingBottom).toBe(0);
     expect(byText(container, 'Закрыта')).toHaveLength(1);
+  });
+
+  test('KeyboardArea показывает своё поле в фокусе, чужое не трогает', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 844, offsetTop: 0, scale: 1 });
+    const field = { scrollIntoView: jest.fn() };
+    const other = { scrollIntoView: jest.fn() };
+    const page: { activeElement: object } = { activeElement: other };
+    define('visualViewport', viewport);
+    define('innerHeight', 844);
+    define('document', page);
+    const host = View.prototype as unknown as { contains?: (node: object) => boolean };
+    host.contains = (node) => node === field;
+    await renderUI(<KeyboardArea>{() => null}</KeyboardArea>);
+    const resize = (height: number) =>
+      act(async () => {
+        viewport.height = height;
+        viewport.dispatchEvent(new Event('resize'));
+      });
+
+    await resize(508);
+    expect(other.scrollIntoView).not.toHaveBeenCalled();
+    page.activeElement = field;
+    await resize(500);
+    expect(field.scrollIntoView.mock.calls).toEqual([[{ block: 'nearest' }]]);
+    await resize(844);
+    expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+    delete host.contains;
   });
 
   test('color-scheme страницы равна теме', async () => {

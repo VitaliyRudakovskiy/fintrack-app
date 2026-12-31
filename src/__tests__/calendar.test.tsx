@@ -37,6 +37,18 @@ test('месяц значения, дни недели с понедельник
   }
 });
 
+test('новый месяц объявляется при перелистывании', async () => {
+  const { container } = await renderUI(calendar());
+  const live = () =>
+    container.queryAll((node) => node.props['aria-live'] === 'polite');
+  expect(live()).toHaveLength(1);
+  const [area] = live();
+  await press(previous(container));
+  // Та же область: заново созданную браузеры не объявляют.
+  expect(live()).toEqual([area]);
+  expect(byText(area, 'Ноябрь 2026')).toHaveLength(1);
+});
+
 test('выбран ровно один день, он в круге', async () => {
   const { container } = await renderUI(calendar());
   const selected = byRole(container, 'button').filter(isSelected);

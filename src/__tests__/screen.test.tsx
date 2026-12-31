@@ -72,6 +72,13 @@ describe('отступы', () => {
     });
   });
 
+  test('вырезы по бокам отодвигают и содержимое, и footer', async () => {
+    const { container } = await renderUI(screen({ footer: <Text>Записать</Text> }));
+    const body = byId(container, 'screen-footer').parent!;
+    expect(flatStyle(body)).toMatchObject({ paddingLeft: 7, paddingRight: 5 });
+    expect(byText(body, 'Содержимое')).toHaveLength(1);
+  });
+
   test('цвет верха по умолчанию равен фону, колонка не шире 480', async () => {
     const { container } = await renderUI(screen({ background: 'goal' }));
     expect(flatStyle(byId(container, 'screen-top')).backgroundColor).toBe(palettes.light.goal);

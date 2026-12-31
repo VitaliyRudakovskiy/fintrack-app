@@ -36,12 +36,15 @@ test('вид из макета', async () => {
     // Вместе с рамкой 2: поле 14, значок 20, промежуток 10.
     paddingLeft: 42,
     paddingRight: 12,
+    // Без этого своя ширина input в вебе распирает рамку.
+    minWidth: 0,
   });
   expect(input(container).props).toMatchObject({
     'aria-label': 'Заметка',
     placeholderTextColor: '#5A6862',
     returnKeyType: 'done',
   });
+  expect(input(container).props['aria-disabled']).toBe(false);
   expect(input(container).props.multiline).not.toBe(true);
 });
 
@@ -60,7 +63,7 @@ test('фокус меняет только цвет рамки, события �
 test('неактивное поле', async () => {
   const { container } = await renderUI(note({ disabled: true }));
   expect(frame(container).opacity).toBe(0.4);
-  expect(input(container).props.editable).toBe(false);
+  expect(input(container).props).toMatchObject({ editable: false, 'aria-disabled': true });
 });
 
 test('фокус снимается, когда поле становится неактивным', async () => {

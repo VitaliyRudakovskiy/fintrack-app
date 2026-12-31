@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 import { isPull, REFRESH_THRESHOLD } from './pullToRefresh';
 
+/** Дрожание пальца при нажатии. До этого порога движение остаётся браузеру. */
+const TOUCH_SLOP = 4;
 /** Дрожание руки при щелчке мышью. */
 const MOUSE_SLOP = 5;
 const FIELDS = 'input, textarea, select, [contenteditable]';
@@ -51,7 +53,7 @@ export function usePullToRefresh(
       const dy = point.clientY - from.clientY;
       if (!pulling) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) <= slop) return false;
-        // Направление решает первое движение: потом браузер прокрутку уже не отдаст.
+        // Направление решает первое движение за порогом: потом браузер прокрутку уже не отдаст.
         if (!isPull(dx, dy)) {
           from = null;
           return false;
@@ -78,12 +80,18 @@ export function usePullToRefresh(
       else end(false);
     };
     const touchMove = (event: TouchEvent) => {
-      if (move(event.touches[0], 0) && event.cancelable) event.preventDefault();
+      if (move(event.touches[0], TOUCH_SLOP) && event.cancelable) event.preventDefault();
     };
     const touchEnd = () => end(true);
     const touchCancel = () => end(false);
 
     const mouseMove = (event: MouseEvent) => {
+      // Кнопку отпустили за окном, mouseup сюда не пришёл.
+      if ((event.buttons & 1) === 0) {
+        releaseMouse();
+        end(false);
+        return;
+      }
       const wasPulling = pulling;
       if (!move(event, MOUSE_SLOP) || wasPulling) return;
       clickAfterPull = true;

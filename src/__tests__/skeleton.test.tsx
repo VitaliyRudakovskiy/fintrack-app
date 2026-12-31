@@ -1,5 +1,5 @@
 import { act } from 'react';
-import { useReducedMotion } from 'react-native-reanimated';
+import { cancelAnimation, useReducedMotion } from 'react-native-reanimated';
 import type { TestInstance } from 'test-renderer';
 
 import { Skeleton, SkeletonRows } from '@/components/ui/Skeleton';
@@ -7,7 +7,12 @@ import { byRole, flatStyle, renderUI } from '@/test-utils/render';
 
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');
-  return { ...actual, __esModule: true, useReducedMotion: jest.fn(() => false) };
+  return {
+    ...actual,
+    __esModule: true,
+    useReducedMotion: jest.fn(() => false),
+    cancelAnimation: jest.fn(actual.cancelAnimation),
+  };
 });
 
 beforeEach(() => {
@@ -83,4 +88,14 @@ test('при отключённых анимациях не мерцает', asy
     await wait(300);
     expect(opacity(container)).toBe(1);
   }
+});
+
+test('после ухода с экрана анимация останавливается', async () => {
+  const cancel = jest.mocked(cancelAnimation);
+  cancel.mockClear();
+  const { rerender } = await renderUI(<Skeleton height={20} />);
+  await wait(100);
+  expect(cancel).not.toHaveBeenCalled();
+  await rerender(null);
+  expect(cancel).toHaveBeenCalledTimes(1);
 });
