@@ -6,3 +6,33 @@
 .env.*
 !.env.example
 .claude/settings.local.json
+
+
+# Зависимости
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Папки нативных проектов создаёт Expo
+/ios
+/android
+.kotlin/
+
+# Ключи подписи
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# Отладка и кеш
+.metro-health-check*
+npm-debug.*
+*.tsbuildinfo
+coverage/
+.DS_Store
