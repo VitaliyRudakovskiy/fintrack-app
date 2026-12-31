@@ -91,3 +91,6 @@ const dark: Palette = {
 };
 
 export const palettes: Readonly<Record<ColorScheme, Palette>> = { light, dark };
+
+/** Текст на цвете из API: он от темы не зависит. Выбирает readableOn. */
+export const onColor = { light: '#FFFFFF', dark: '#14211D', max: '#000000' } as const;

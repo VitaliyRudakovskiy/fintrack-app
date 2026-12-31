@@ -1,13 +1,14 @@
 import { Text, type TextProps, type TextStyle } from 'react-native';
 
-import type { ColorName } from '@/theme/colors';
+import type { ColorName, HexColor } from '@/theme/colors';
 import { useFontsLoaded } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { textStyle, type TextVariant } from '@/theme/typography';
 
 type AppTextProps = Omit<TextProps, 'style' | 'allowFontScaling' | 'maxFontSizeMultiplier'> & {
   variant: TextVariant;
-  color?: ColorName;
+  /** Имя из темы; hex только для текста на цвете из API. */
+  color?: ColorName | HexColor;
   align?: 'left' | 'center' | 'right';
   /** Цифры одной ширины, чтобы суммы в столбце стояли разряд под разрядом. */
   tabular?: boolean;
@@ -16,6 +17,8 @@ type AppTextProps = Omit<TextProps, 'style' | 'allowFontScaling' | 'maxFontSizeM
   /** Вместо размера стиля; высота строки и трекинг меняются в той же доле. */
   fontSize?: number;
 };
+
+const isHex = (color: ColorName | HexColor): color is HexColor => color.startsWith('#');
 
 function resize(style: TextStyle, fontSize: number): TextStyle {
   const { fontSize: base = fontSize, lineHeight, letterSpacing } = style;
@@ -47,7 +50,7 @@ export function AppText({
       maxFontSizeMultiplier={maxScale}
       style={[
         fontSize === undefined ? style : resize(style, fontSize),
-        { color: colors[color] },
+        { color: isHex(color) ? color : colors[color] },
         align && { textAlign: align },
         tabular && { fontVariant: ['tabular-nums'] },
       ]}
