@@ -17,6 +17,12 @@ import { setupAppFocus } from '@/lib/appFocus';
 import { FontsLoadedContext, fontMap } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
+/** Под экраном, открытым по прямой ссылке, лежит «Главная». */
+export const unstable_settings = { anchor: '(tabs)' };
+
+const FORM = { animation: 'slide_from_bottom' } as const;
+const VIEW = { animation: 'slide_from_right' } as const;
+
 SplashScreen.preventAutoHideAsync();
 setupAppFocus();
 
@@ -67,7 +73,25 @@ function RootNavigator() {
             Стоит до экранов: из нескольких StatusBar действует последний. */}
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <SnackbarProvider>
-          <Stack screenOptions={{ headerShown: false }} />
+          <Stack screenOptions={{ headerShown: false, title: 'FinTrack' }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="operation/new" options={FORM} />
+            <Stack.Screen name="deposit" options={FORM} />
+            <Stack.Screen name="opening-balance" options={FORM} />
+            <Stack.Screen name="savings/deposits" options={VIEW} />
+            <Stack.Screen name="goals/new" options={FORM} />
+            <Stack.Screen name="goals/closed" options={VIEW} />
+            <Stack.Screen name="goals/[id]/index" options={VIEW} />
+            <Stack.Screen name="goals/[id]/edit" options={FORM} />
+            <Stack.Screen name="goals/[id]/deposits" options={VIEW} />
+            <Stack.Screen name="profile" options={VIEW} />
+            <Stack.Screen name="categories/index" options={VIEW} />
+            <Stack.Screen name="categories/new" options={FORM} />
+            <Stack.Screen name="categories/[id]" options={FORM} />
+            <Stack.Screen name="categories/presets" options={FORM} />
+            <Stack.Screen name="+not-found" />
+            <Stack.Screen name="dev/components" />
+          </Stack>
         </SnackbarProvider>
       </NavigationThemeProvider>
     </FontsLoadedContext>

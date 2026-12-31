@@ -22,6 +22,8 @@ type ScreenProps = {
   refreshing?: boolean;
   /** Жест обновления, только вместе со scroll. Спискам нужен RefreshScrollView. */
   onRefresh?: () => void;
+  /** false: вырез снизу уже занят, например нижним меню. */
+  bottomInset?: boolean;
   children: ReactNode;
 };
 
@@ -33,6 +35,7 @@ export function Screen({
   footer,
   refreshing,
   onRefresh,
+  bottomInset = true,
   children,
 }: ScreenProps) {
   const { colors } = useTheme();
@@ -41,7 +44,7 @@ export function Screen({
   return (
     <KeyboardArea style={[styles.root, { backgroundColor: colors.bg }]}>
       {(keyboardOpen) => {
-        const bottom = keyboardOpen ? 0 : insets.bottom;
+        const bottom = keyboardOpen || !bottomInset ? 0 : insets.bottom;
         const content = { paddingBottom: footer ? 0 : bottom };
         return (
           <View

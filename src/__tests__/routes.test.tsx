@@ -1,0 +1,116 @@
+// Настоящие маршруты и навигатор: проверяется, что и поверх чего открывается.
+import { router } from 'expo-router';
+import { ExpoRoot } from 'expo-router/build/ExpoRoot';
+import { requireContext } from 'expo-router/build/testing-library/context-stubs';
+import { act } from 'react';
+import { createRoot, type TestInstance } from 'test-renderer';
+
+import { byRole, press } from '@/test-utils/render';
+
+jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
+
+const context = requireContext(`${process.cwd()}/src/app`);
+
+const SLIDE_UP = 'slide_from_bottom';
+const SLIDE_SIDE = 'slide_from_right';
+
+let root: ReturnType<typeof createRoot>;
+
+async function open(location: string) {
+  root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });
+  await act(async () => root.render(<ExpoRoot context={context} location={location} />));
+}
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+});
+
+const hidden = (node: TestInstance | null): boolean =>
+  node !== null &&
+  (node.props.activityState === 0 || node.props['aria-hidden'] === true || hidden(node.parent));
+const visible = (role: string) => byRole(root.container, role).filter((node) => !hidden(node));
+const title = () => visible('header').map((node) => node.children.join(''));
+const activeTab = () =>
+  visible('tab')
+    .filter((node) => node.props.accessibilityState.selected)
+    .map((node) => node.props.accessibilityLabel);
+const find = (role: string, label: string) => {
+  const node = visible(role).find((item) => item.props.accessibilityLabel === label);
+  if (!node) throw new Error(`Нет элемента «${label}»`);
+  return node;
+};
+const goBack = () => act(async () => router.back());
+/** Вложенные экраны, открытые поверх разделов. */
+const nested = () =>
+  root.container.queryAll((node) => [SLIDE_UP, SLIDE_SIDE].includes(node.props.stackAnimation));
+
+test.each([
+  ['/', 'Главная'],
+  ['/operations', 'Операции'],
+  ['/savings', 'Накопления'],
+  ['/report', 'Отчёт'],
+])('раздел %s: свой заголовок и пункт меню', async (path, name) => {
+  await open(path);
+  expect(title()).toEqual([name]);
+  expect(activeTab()).toEqual([name]);
+});
+
+test.each([
+  ['/operation/new', 'Новая операция', SLIDE_UP],
+  ['/deposit', 'Пополнить', SLIDE_UP],
+  ['/opening-balance', 'Начальный остаток', SLIDE_UP],
+  ['/savings/deposits', 'Пополнения', SLIDE_SIDE],
+  ['/goals/new', 'Новая цель', SLIDE_UP],
+  ['/goals/closed', 'Закрытые цели', SLIDE_SIDE],
+  ['/goals/1', 'Цель', SLIDE_SIDE],
+  ['/goals/1/edit', 'Название и сумма', SLIDE_UP],
+  ['/goals/1/deposits', 'Пополнения цели', SLIDE_SIDE],
+  ['/profile', 'Профиль', SLIDE_SIDE],
+  ['/categories', 'Категории', SLIDE_SIDE],
+  ['/categories/new', 'Новая категория', SLIDE_UP],
+  ['/categories/1', 'Категория', SLIDE_UP],
+  ['/categories/presets', 'Готовый набор', SLIDE_UP],
+])('%s по прямой ссылке: меню нет, кнопка ведёт на «Главную»', async (path, name, animation) => {
+  await open(path);
+  expect(title()).toEqual([name]);
+  expect(visible('tab')).toHaveLength(0);
+  expect(nested().map((node) => node.props.stackAnimation)).toEqual([animation]);
+  // «Главная» уже лежит под экраном: на Android туда ведёт и системная кнопка.
+  expect(router.canGoBack()).toBe(true);
+
+  await press(find('button', animation === SLIDE_UP ? 'Закрыть' : 'Назад'));
+  expect(title()).toEqual(['Главная']);
+});
+
+test.each(['/abc', '/goals/1/abc'])('неизвестный %s ведёт на «Главную»', async (path) => {
+  await open(path);
+  expect(title()).toEqual(['Главная']);
+  expect(activeTab()).toEqual(['Главная']);
+});
+
+test('«Назад» идёт по разделам в порядке посещения', async () => {
+  await open('/');
+  await press(find('tab', 'Операции'));
+  await press(find('tab', 'Отчёт'));
+  expect(activeTab()).toEqual(['Отчёт']);
+  await goBack();
+  expect(title()).toEqual(['Операции']);
+  await goBack();
+  expect(title()).toEqual(['Главная']);
+});
+
+test('«+» открывает запись поверх раздела, двойное нажатие второго экрана не даёт', async () => {
+  await open('/');
+  await press(find('tab', 'Накопления'));
+  const add = find('button', 'Записать операцию');
+  await act(async () => {
+    add.props.onClick({ nativeEvent: {} });
+    add.props.onClick({ nativeEvent: {} });
+  });
+  expect(title()).toEqual(['Новая операция']);
+  expect(nested()).toHaveLength(1);
+
+  await press(find('button', 'Закрыть'));
+  expect(title()).toEqual(['Накопления']);
+  expect(activeTab()).toEqual(['Накопления']);
+});

@@ -72,6 +72,13 @@ describe('отступы', () => {
     });
   });
 
+  test('bottomInset={false}: вырез снизу не добавляется ни содержимому, ни footer', async () => {
+    const { container, rerender } = await renderUI(screen({ bottomInset: false }));
+    expect(flatStyle(byText(container, 'Содержимое')[0].parent!).paddingBottom).toBe(0);
+    await rerender(screen({ bottomInset: false, footer: <Text>Записать</Text> }));
+    expect(flatStyle(byId(container, 'screen-footer')).paddingBottom).toBe(8);
+  });
+
   test('вырезы по бокам отодвигают и содержимое, и footer', async () => {
     const { container } = await renderUI(screen({ footer: <Text>Записать</Text> }));
     const body = byId(container, 'screen-footer').parent!;

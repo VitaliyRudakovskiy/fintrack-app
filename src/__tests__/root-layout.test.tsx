@@ -5,9 +5,16 @@ import {
 } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { useTheme as useNavigationTheme } from 'expo-router';
+import { requireContext } from 'expo-router/build/testing-library/context-stubs';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { act, useEffect as mockUseEffect } from 'react';
+import {
+  act,
+  Children,
+  isValidElement,
+  useEffect as mockUseEffect,
+  type ReactNode,
+} from 'react';
 import { AppState, StyleSheet, useColorScheme } from 'react-native';
 import { createRoot } from 'test-renderer';
 
@@ -18,22 +25,25 @@ import { useFontsLoaded as mockUseFontsLoaded } from '@/theme/fonts';
 let mockNavigationTheme: ReturnType<typeof useNavigationTheme>;
 let mockFontsLoaded: boolean | undefined;
 let mockQueryClient: QueryClient | undefined;
+let mockScreens: ReactNode;
 const mockMounted: string[] = [];
 
 // Настоящему Stack нужен контейнер навигации, а проверяется только переданная ему тема.
 jest.mock('expo-router', () => {
   const actual = jest.requireActual('expo-router');
+  function MockStack({ children }: { children: ReactNode }) {
+    mockNavigationTheme = actual.useTheme();
+    mockFontsLoaded = mockUseFontsLoaded();
+    mockQueryClient = mockUseQueryClient();
+    mockScreens = children;
+    mockUseEffect(() => void mockMounted.push('экраны'), []);
+    return null;
+  }
   return {
     ThemeProvider: actual.ThemeProvider,
     DarkTheme: actual.DarkTheme,
     DefaultTheme: actual.DefaultTheme,
-    Stack: function MockStack() {
-      mockNavigationTheme = actual.useTheme();
-      mockFontsLoaded = mockUseFontsLoaded();
-      mockQueryClient = mockUseQueryClient();
-      mockUseEffect(() => void mockMounted.push('экраны'), []);
-      return null;
-    },
+    Stack: Object.assign(MockStack, { Screen: () => null }),
   };
 });
 
@@ -115,6 +125,25 @@ test('экраны внутри Stack получают общий клиент �
   const root = createRoot();
   await act(async () => root.render(<RootLayout />));
   expect(mockQueryClient).toBe(queryClient);
+});
+
+test('каждый маршрут описан в Stack', async () => {
+  const root = createRoot();
+  await act(async () => root.render(<RootLayout />));
+  const declared = Children.toArray(mockScreens).map((screen) =>
+    isValidElement<{ name: string }>(screen) ? screen.props.name : screen,
+  );
+  // Вложенный layout описывает свои маршруты сам, в корне от него только имя папки.
+  const files = requireContext(`${process.cwd()}/src/app`)
+    .keys()
+    .map((file) =>
+      file
+        .replace(/^\.\//, '')
+        .replace(/\.tsx$/, '')
+        .replace(/^(\([^/]+\))\/.*$/, '$1'),
+    );
+  const routes = new Set(files.filter((name) => name !== '_layout'));
+  expect(declared.toSorted()).toEqual([...routes].toSorted());
 });
 
 test('при запуске подключается слежение за возвратом в приложение', () => {
