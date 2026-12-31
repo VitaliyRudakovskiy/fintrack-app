@@ -26,3 +26,4 @@ export { default as TransactionRow } from './TransactionRow.demo';
 export { default as DepositRow } from './DepositRow.demo';
 export { default as MoneyLayer } from './MoneyLayer.demo';
 export { default as BalanceChange } from './BalanceChange.demo';
+export { default as IconPicker } from './IconPicker.demo';
