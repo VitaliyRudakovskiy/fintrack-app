@@ -30,6 +30,7 @@ const DESIGN: Row[] = [
   ['caption', 14, 20, '400'],
   ['tab', 11, 13, '600'],
   ['tabIdle', 11, 13, '500'],
+  ['rowAmount', 16, 22, '600'],
   ['key', 26, 31, '500'],
   ['labelStrong', 15, 20, '600'],
   ['labelText', 15, 20, '400'],

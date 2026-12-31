@@ -22,3 +22,4 @@ export { default as Calendar } from './Calendar.demo';
 export { default as NoteInput } from './NoteInput.demo';
 export { default as ScreenHeader } from './ScreenHeader.demo';
 export { default as TabBar } from './TabBar.demo';
+export { default as TransactionRow } from './TransactionRow.demo';
