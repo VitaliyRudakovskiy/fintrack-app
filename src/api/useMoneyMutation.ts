@@ -1,0 +1,378 @@
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+
+import {
+  isExpired,
+  removePendingOperation,
+  savePendingOperation,
+  type MoneyInput,
+  type MoneyKind,
+} from '@/lib/pendingOperation';
+import {
+  readPendingOperation,
+  type PendingOperation,
+  type PendingRead,
+} from '@/lib/pendingOperationStorage';
+
+import { ApiError } from './client';
+import { invalidateAfter } from './invalidate';
+import { sendMoneyOperation } from './money';
+
+/**
+ * noResponse и expired: запись лежит в хранилище, исход операции неизвестен.
+ * failed: эта операция не выполнена.
+ */
+export type MoneyStatus = 'idle' | 'sending' | 'noResponse' | 'failed' | 'done' | 'expired';
+
+export type NotSentReason = 'noProfile' | 'busy' | 'pending' | 'storage' | 'key' | 'invalid';
+
+export type MoneyState = {
+  status: MoneyStatus;
+  operation: PendingOperation | null;
+  error: Error | null;
+  data: unknown;
+};
+
+/** Запрос не отправлен. */
+export class NotSentError extends Error {
+  readonly reason: NotSentReason;
+
+  constructor(reason: NotSentReason) {
+    super(`Not sent: ${reason}`);
+    this.name = 'NotSentError';
+    this.reason = reason;
+  }
+}
+
+/** Состояние одного вида операции у одного профиля, общее для всех экземпляров хука. */
+type Slot = {
+  readonly kind: MoneyKind;
+  readonly profileId: number | null;
+  state: MoneyState;
+  needsRestore: boolean;
+  restoring: Promise<void> | null;
+  readonly listeners: Set<() => void>;
+  readonly getState: () => MoneyState;
+  readonly subscribe: (listener: () => void) => () => void;
+};
+
+type Outcome = {
+  state: MoneyState;
+  /** Ответ вызывающему, если он отличается от общего состояния. */
+  result?: MoneyState;
+  refresh?: boolean;
+};
+
+const IDLE: MoneyState = { status: 'idle', operation: null, error: null, data: null };
+
+const slots = new Map<string, Slot>();
+/** Ключи завершённых операций, запись которых не удалось удалить. */
+const finishedKeys = new Set<string>();
+/** Замок ставится до первого await, поэтому второй вызов подряд запрос не отправит. */
+let lock: Slot | null = null;
+let currentProfileId: number | null = null;
+
+function getSlot(kind: MoneyKind, profileId: number | null): Slot {
+  const id = `${kind}:${profileId}`;
+  const existing = slots.get(id);
+  if (existing) return existing;
+
+  const slot: Slot = {
+    kind,
+    profileId,
+    state: IDLE,
+    needsRestore: false,
+    restoring: null,
+    listeners: new Set(),
+    getState: () => slot.state,
+    subscribe: (listener) => {
+      slot.listeners.add(listener);
+      return () => {
+        slot.listeners.delete(listener);
+        // Иначе открытая заново форма на первом кадре увидит прошлый done.
+        if (slot.listeners.size === 0 && isFinal(slot.state)) slot.state = IDLE;
+      };
+    },
+  };
+  slots.set(id, slot);
+  return slot;
+}
+
+function isFinal({ status }: MoneyState): boolean {
+  return status === 'done' || status === 'failed';
+}
+
+function isUnfinished({ status }: MoneyState): boolean {
+  return status === 'noResponse' || status === 'expired';
+}
+
+function publish(slot: Slot, state: MoneyState): void {
+  const next = slot.listeners.size === 0 && isFinal(state) ? IDLE : state;
+  if (slot.state === next) return;
+  slot.state = next;
+  for (const listener of [...slot.listeners]) listener();
+}
+
+function sending(operation: PendingOperation | null): MoneyState {
+  return { status: 'sending', operation, error: null, data: null };
+}
+
+function notSent(reason: NotSentReason): MoneyState {
+  return { status: 'failed', operation: null, error: new NotSentError(reason), data: null };
+}
+
+async function readStored(): Promise<PendingRead> {
+  const read = await readPendingOperation();
+  if (read.status !== 'ok' || !finishedKeys.has(read.operation.key)) return read;
+  await removePendingOperation();
+  return { status: 'empty' };
+}
+
+function stateFromRead(slot: Slot, read: PendingRead): MoneyState {
+  if (read.status !== 'ok') return IDLE;
+  const { operation } = read;
+  if (operation.kind !== slot.kind || operation.profileId !== slot.profileId) return IDLE;
+
+  const status = isExpired(operation.createdAt) ? 'expired' : 'noResponse';
+  const { state } = slot;
+  // Второй экземпляр хука не должен стирать причину, которую показывает первый.
+  if (state.status === status && state.operation?.key === operation.key) return state;
+  return { status, operation, error: null, data: null };
+}
+
+async function restore(slot: Slot): Promise<void> {
+  const read = await readStored();
+  slot.restoring = null;
+  if (slot.state.status !== 'sending') publish(slot, stateFromRead(slot, read));
+}
+
+function restoreWaiting(): void {
+  if (lock) return;
+  for (const slot of slots.values()) {
+    if (!slot.needsRestore) continue;
+    slot.needsRestore = false;
+    slot.restoring ??= restore(slot);
+  }
+}
+
+/** Чтение удаляет повреждённую запись: опоздав, оно стёрло бы уже новую. */
+async function restoresSettled(): Promise<void> {
+  await Promise.all([...slots.values()].map((slot) => slot.restoring));
+}
+
+function onShown(slot: Slot): void {
+  if (slot.profileId !== null) currentProfileId = slot.profileId;
+  if (lock === slot) return;
+  if (slot.profileId === null || isFinal(slot.state)) publish(slot, IDLE);
+  if (slot.profileId === null) return;
+  slot.needsRestore = true;
+  restoreWaiting();
+}
+
+async function refreshData(kind: MoneyKind): Promise<void> {
+  try {
+    await invalidateAfter(kind);
+  } catch {
+    // Деньги уже записаны: сбой обновления данных на исход операции не влияет.
+  }
+}
+
+async function exclusive(slot: Slot, work: () => Promise<Outcome>): Promise<MoneyState> {
+  lock = slot;
+  let outcome: Outcome;
+  try {
+    outcome = await work();
+  } finally {
+    if (lock === slot) lock = null;
+    restoreWaiting();
+  }
+  // Замок уже снят: экран может отправить новую операцию сразу, как увидит done.
+  publish(slot, outcome.state);
+  if (outcome.refresh) void refreshData(slot.kind);
+  return outcome.result ?? outcome.state;
+}
+
+function whileLocked(slot: Slot): MoneyState {
+  return lock === slot && slot.state.status === 'sending' ? slot.state : notSent('busy');
+}
+
+async function removeOwnRecord(key: string): Promise<boolean> {
+  const read = await readPendingOperation();
+  if (read.status === 'unavailable') return false;
+  // Другая вкладка могла уже сохранить свою операцию.
+  if (read.status !== 'ok' || read.operation.key !== key) return true;
+  return removePendingOperation();
+}
+
+async function finish(key: string): Promise<void> {
+  if ((await removeOwnRecord(key)) || (await removeOwnRecord(key))) return;
+  finishedKeys.add(key);
+}
+
+function isRefusal(error: unknown): error is ApiError {
+  if (!(error instanceof ApiError) || error.status === 401) return false;
+  // Сервер отвечает так, только если операция с этим ключом уже записана: это не отказ.
+  if (error.code === 'idempotency_conflict') return false;
+  return error.status >= 400 && error.status < 500;
+}
+
+async function send(
+  slot: Slot,
+  operation: PendingOperation,
+  isCurrentProfile: () => boolean,
+): Promise<Outcome> {
+  const noResponse = (error: Error): MoneyState => ({
+    status: 'noResponse',
+    operation,
+    error,
+    data: null,
+  });
+  // Запрос ушёл бы с токеном нового профиля.
+  if (!isCurrentProfile()) return { state: noResponse(new NotSentError('noProfile')) };
+
+  publish(slot, sending(operation));
+  let data: unknown;
+  try {
+    data = await sendMoneyOperation(operation);
+  } catch (reason) {
+    const error = reason instanceof Error ? reason : new Error('Unknown error');
+    if (!isRefusal(error)) {
+      const unauthorized = error instanceof ApiError && error.status === 401;
+      return { state: noResponse(error), refresh: !unauthorized };
+    }
+    await finish(operation.key);
+    return {
+      state: { status: 'failed', operation, error, data: null },
+      refresh: error.status === 404 || error.status === 409,
+    };
+  }
+  await finish(operation.key);
+  return { state: { status: 'done', operation, error: null, data }, refresh: true };
+}
+
+async function submitTo<K extends MoneyKind>(
+  slot: Slot,
+  kind: K,
+  input: MoneyInput<K>,
+  isCurrentProfile: () => boolean,
+): Promise<MoneyState> {
+  const { profileId } = slot;
+  if (profileId === null) {
+    const state = notSent('noProfile');
+    publish(slot, state);
+    return state;
+  }
+  if (lock) return whileLocked(slot);
+
+  return exclusive(slot, async () => {
+    if (isUnfinished(slot.state)) {
+      await restoresSettled();
+      if (isUnfinished(slot.state)) return { state: slot.state, result: notSent('pending') };
+    }
+    const before = slot.state;
+    publish(slot, sending(null));
+    await restoresSettled();
+
+    const read = await readStored();
+    if (read.status === 'unavailable') return { state: notSent('storage') };
+    if (read.status === 'ok' && read.operation.profileId === profileId) {
+      const state = read.operation.kind === kind ? stateFromRead(slot, read) : before;
+      return { state, result: notSent('pending') };
+    }
+    if (!isCurrentProfile()) return { state: notSent('noProfile') };
+
+    const saved = await savePendingOperation(kind, profileId, input);
+    if (!saved.ok) return { state: notSent(saved.reason) };
+    return send(slot, saved.operation, isCurrentProfile);
+  });
+}
+
+async function retryIn(slot: Slot, isCurrentProfile: () => boolean): Promise<MoneyState> {
+  if (slot.profileId === null) return slot.state;
+  if (lock) return whileLocked(slot);
+
+  return exclusive(slot, async () => {
+    if (slot.state.status !== 'noResponse') await restoresSettled();
+    const before = slot.state;
+    if (!isUnfinished(before)) return { state: before };
+    if (before.status === 'noResponse') publish(slot, sending(before.operation));
+    await restoresSettled();
+
+    const read = await readStored();
+    if (read.status === 'unavailable') {
+      return { state: { ...before, error: new NotSentError('storage') } };
+    }
+    const found = stateFromRead(slot, read);
+    // Из expired не отправляем, даже если часы перевели и запись снова кажется свежей.
+    if (before.status === 'expired' || found.status !== 'noResponse' || !found.operation) {
+      return { state: found };
+    }
+    return send(slot, found.operation, isCurrentProfile);
+  });
+}
+
+async function discardIn(slot: Slot): Promise<boolean> {
+  if (slot.profileId === null || lock) return false;
+
+  let discarded = false;
+  await exclusive(slot, async () => {
+    await restoresSettled();
+    const before = slot.state;
+    if (!isUnfinished(before)) return { state: before };
+
+    const read = await readStored();
+    if (read.status === 'unavailable') return { state: before };
+    if (read.status === 'ok' && read.operation.key === before.operation?.key) {
+      discarded = await removePendingOperation();
+      return { state: discarded ? IDLE : before };
+    }
+    const state = stateFromRead(slot, read);
+    discarded = state === IDLE;
+    return { state };
+  });
+  return discarded;
+}
+
+/**
+ * Отправка денежной операции не больше одного раза. Промисы submit, retry и discard
+ * не отклоняются. Размонтирование запрос не прерывает.
+ */
+export function useMoneyMutation<K extends MoneyKind>(
+  kind: K,
+  profileId: number | null,
+): MoneyState & {
+  submit: (input: MoneyInput<K>) => Promise<MoneyState>;
+  retry: () => Promise<MoneyState>;
+  discard: () => Promise<boolean>;
+} {
+  const slot = getSlot(kind, profileId);
+  const state = useSyncExternalStore(slot.subscribe, slot.getState, slot.getState);
+  const latestProfileId = useRef(profileId);
+
+  useEffect(() => {
+    latestProfileId.current = profileId;
+    onShown(slot);
+  }, [slot, profileId]);
+
+  // Второе условие: экран уже закрыт, а новый открыт от имени другого профиля.
+  const isCurrentProfile = useCallback(
+    () => latestProfileId.current === profileId && currentProfileId === profileId,
+    [profileId],
+  );
+
+  const submit = useCallback(
+    (input: MoneyInput<K>) => submitTo(slot, kind, input, isCurrentProfile),
+    [slot, kind, isCurrentProfile],
+  );
+  const retry = useCallback(() => retryIn(slot, isCurrentProfile), [slot, isCurrentProfile]);
+  const discard = useCallback(() => discardIn(slot), [slot]);
+
+  return { ...state, submit, retry, discard };
+}
+
+/** Только для тестов: имитация перезапуска приложения. Хранилище не трогает. */
+export function resetMoneyState(): void {
+  slots.clear();
+  finishedKeys.clear();
+  lock = null;
+  currentProfileId = null;
+}

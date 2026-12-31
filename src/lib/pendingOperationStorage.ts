@@ -58,7 +58,7 @@ function isExistingDate(value: unknown): boolean {
   return day >= '01' && day <= lastDay;
 }
 
-function isPendingOperation(value: unknown): value is PendingOperation {
+export function isPendingOperation(value: unknown): value is PendingOperation {
   if (!isRecord(value)) return false;
   const { kind, key, profileId, createdAt, goalId, body } = value;
   if (!isUuid(key) || !isPositiveInteger(profileId) || !isPositiveInteger(createdAt)) return false;
