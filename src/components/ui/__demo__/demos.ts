@@ -8,3 +8,4 @@ export { default as TextField } from './TextField.demo';
 export { default as AmountText } from './AmountText.demo';
 export { default as NumericKeypad } from './NumericKeypad.demo';
 export { default as CategoryTile } from './CategoryTile.demo';
+export { default as BottomSheet } from './BottomSheet.demo';
