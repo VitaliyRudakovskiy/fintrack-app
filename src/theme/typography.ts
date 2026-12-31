@@ -42,6 +42,8 @@ const typography = {
 
 export type TextVariant = keyof typeof typography;
 
+export const textVariants = Object.keys(typography) as TextVariant[];
+
 export function textStyle(variant: TextVariant, fontsLoaded: boolean): TextStyle {
   const { weight, ...metrics } = typography[variant];
   // Вместе их не задавать: система добавит к готовому начертанию искусственную жирность.
