@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 
 import { TabBar, type TabKey } from '@/components/ui/TabBar';
+import { PeriodProvider } from '@/lib/period';
 
 const ROUTES: Record<TabKey, string> = {
   home: 'index',
@@ -13,15 +14,17 @@ const KEYS = Object.keys(ROUTES) as TabKey[];
 
 export default function TabsLayout() {
   return (
-    <Tabs
-      backBehavior="history"
-      screenOptions={{ headerShown: false, title: 'FinTrack' }}
-      tabBar={(props) => <Menu {...props} />}
-    >
-      {KEYS.map((key) => (
-        <Tabs.Screen key={key} name={ROUTES[key]} />
-      ))}
-    </Tabs>
+    <PeriodProvider>
+      <Tabs
+        backBehavior="history"
+        screenOptions={{ headerShown: false, title: 'FinTrack' }}
+        tabBar={(props) => <Menu {...props} />}
+      >
+        {KEYS.map((key) => (
+          <Tabs.Screen key={key} name={ROUTES[key]} />
+        ))}
+      </Tabs>
+    </PeriodProvider>
   );
 }
 
