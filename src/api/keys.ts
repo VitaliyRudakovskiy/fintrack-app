@@ -1,15 +1,5 @@
-export type PageParams = {
-  limit?: number;
-  offset?: number;
-};
-
-export type TransactionFilters = PageParams & {
-  from?: string;
-  to?: string;
-  type?: 'income' | 'expense';
-  category_id?: number;
-  author_id?: number;
-};
+import type { PageParams } from './deposits';
+import type { TransactionFilters } from './transactions';
 
 export const queryKeys = {
   me: ['me'],
