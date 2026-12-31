@@ -1,16 +1,23 @@
+import {
+  focusManager,
+  useQueryClient as mockUseQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { useTheme as useNavigationTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { act } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { AppState, StyleSheet, useColorScheme } from 'react-native';
 import { createRoot } from 'test-renderer';
 
+import { queryClient } from '@/api/queryClient';
 import RootLayout from '@/app/_layout';
 import { useFontsLoaded as mockUseFontsLoaded } from '@/theme/fonts';
 
 let mockNavigationTheme: ReturnType<typeof useNavigationTheme>;
 let mockFontsLoaded: boolean | undefined;
+let mockQueryClient: QueryClient | undefined;
 
 // Настоящему Stack нужен контейнер навигации, а проверяется только переданная ему тема.
 jest.mock('expo-router', () => {
@@ -22,6 +29,7 @@ jest.mock('expo-router', () => {
     Stack: function MockStack() {
       mockNavigationTheme = actual.useTheme();
       mockFontsLoaded = mockUseFontsLoaded();
+      mockQueryClient = mockUseQueryClient();
       return null;
     },
   };
@@ -41,6 +49,10 @@ const fonts = jest.mocked(useFonts);
 const hideSplash = jest.mocked(SplashScreen.hideAsync);
 
 const preventCallsOnImport = jest.mocked(SplashScreen.preventAutoHideAsync).mock.calls.length;
+const appStateListeners = jest
+  .mocked(AppState.addEventListener)
+  .mock.calls.filter(([event]) => event === 'change')
+  .map(([, listener]) => listener);
 
 beforeEach(() => {
   mockFontsLoaded = undefined;
@@ -83,6 +95,19 @@ test('навигатор и статус-бар меняются вместе с
     },
   });
   expect(jest.mocked(StatusBar).mock.lastCall?.[0]).toMatchObject({ style: 'light' });
+});
+
+test('экраны внутри Stack получают общий клиент запросов', async () => {
+  const root = createRoot();
+  await act(async () => root.render(<RootLayout />));
+  expect(mockQueryClient).toBe(queryClient);
+});
+
+test('при запуске подключается слежение за возвратом в приложение', () => {
+  appStateListeners.forEach((listener) => listener('background'));
+  expect(focusManager.isFocused()).toBe(false);
+  appStateListeners.forEach((listener) => listener('active'));
+  expect(focusManager.isFocused()).toBe(true);
 });
 
 describe('загрузка шрифта', () => {
