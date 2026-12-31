@@ -14,3 +14,11 @@ export const radius = {
   'r-tile': 18,
   'r-sheet': 28,
 } as const;
+
+/** Наименьшая сторона области нажатия. */
+export const touchTarget = 44;
+
+export const opacity = {
+  pressed: 0.7,
+  disabled: 0.4,
+} as const;
