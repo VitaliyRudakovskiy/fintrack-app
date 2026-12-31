@@ -1,0 +1,173 @@
+import { useEffect, useRef, type ComponentRef } from 'react';
+import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { radius, spacing } from '@/theme/layout';
+import { useTheme } from '@/theme/ThemeProvider';
+
+import { AppText } from './AppText';
+import { Button } from './Button';
+import { containedScrollStyle } from './gestureStyle';
+
+const WIDTH = 350;
+const GAP = 10;
+const SCREEN_MARGIN = spacing['space-20'];
+
+type ConfirmDialogProps = {
+  visible: boolean;
+  title: string;
+  /** Абзацы разделены пустой строкой: "\n\n". */
+  message: string;
+  confirmLabel: string;
+  confirmVariant: 'danger' | 'primary';
+  cancelLabel: string;
+  /**
+   * Второй раз не вызывается, пока первый не закончился. Конец: завершился промис,
+   * loading вернулся в false, пришёл новый error или окно закрылось.
+   */
+  onConfirm: () => void | Promise<unknown>;
+  /** Кнопка отмены, Escape и «Назад»; при loading не вызывается. */
+  onCancel: () => void;
+  loading?: boolean;
+  error?: string | null;
+};
+
+/** Нажатие на фон окно не закрывает. */
+export function ConfirmDialog({ visible, ...props }: ConfirmDialogProps) {
+  return visible ? <Dialog {...props} /> : null;
+}
+
+function Dialog({
+  title,
+  message,
+  confirmLabel,
+  confirmVariant,
+  cancelLabel,
+  onConfirm,
+  onCancel,
+  loading = false,
+  error,
+}: Omit<ConfirmDialogProps, 'visible'>) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  // Второе нажатие может прийти раньше, чем родитель перерисует loading.
+  const running = useRef<object | null>(null);
+
+  useEffect(() => {
+    if (!loading) running.current = null;
+  }, [loading]);
+
+  useEffect(() => {
+    if (error) running.current = null;
+  }, [error]);
+
+  const confirm = () => {
+    if (loading || running.current) return;
+    const result = onConfirm();
+    const run = {};
+    running.current = run;
+    const finish = () => {
+      if (running.current === run) running.current = null;
+    };
+    // Отказ показывает родитель через error.
+    result?.then(finish, finish);
+  };
+
+  const cancel = () => {
+    if (!loading) onCancel();
+  };
+
+  return (
+    <Modal transparent animationType="none" aria-label={title} onRequestClose={cancel}>
+      <View style={[styles.root, { backgroundColor: colors.scrim }]}>
+        <View
+          testID="dialog-window"
+          style={[
+            styles.window,
+            {
+              maxHeight: height - insets.top - insets.bottom - 2 * SCREEN_MARGIN,
+              backgroundColor: colors.surface,
+            },
+          ]}
+        >
+          <ScrollView
+            ref={scroll}
+            // Ошибка стоит под текстом: у длинного она оказалась бы за краем.
+            onContentSizeChange={() => {
+              if (error) scroll.current?.scrollToEnd({ animated: false });
+            }}
+            style={[styles.scroll, containedScrollStyle]}
+            contentContainerStyle={styles.text}
+          >
+            {/* Первый фокус в вебе: на кнопке подтверждения удержанный Enter сразу нажал бы её. */}
+            <View testID="dialog-title" tabIndex={-1} style={styles.title}>
+              <AppText variant="amountSmall" accessibilityRole="header">
+                {title}
+              </AppText>
+            </View>
+            <AppText variant="bodyText" color="ink-2">
+              {message}
+            </AppText>
+            {error ? (
+              <View role="alert">
+                <AppText variant="captionBold" color="danger">
+                  {error}
+                </AppText>
+              </View>
+            ) : null}
+          </ScrollView>
+          <View style={styles.buttons}>
+            <Button
+              title={confirmLabel}
+              variant={confirmVariant}
+              loading={loading}
+              fullWidth
+              onPress={confirm}
+            />
+            <Button
+              title={cancelLabel}
+              variant="soft"
+              disabled={loading}
+              fullWidth
+              onPress={cancel}
+            />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SCREEN_MARGIN,
+  },
+  window: {
+    width: '100%',
+    maxWidth: WIDTH,
+    gap: GAP,
+    padding: spacing['space-20'],
+    borderRadius: radius['r-sheet'],
+  },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  text: {
+    gap: GAP,
+  },
+  title: {
+    outlineStyle: 'solid',
+    outlineWidth: 0,
+  },
+  buttons: {
+    gap: GAP,
+    paddingTop: spacing['space-8'],
+  },
+});
