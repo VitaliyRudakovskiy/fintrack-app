@@ -71,3 +71,32 @@ test('подпись без onAction кнопку не рисует', async () =
   expect(byRole(container, 'button')).toHaveLength(0);
   expect(byText(container, 'Взять')).toHaveLength(0);
 });
+
+test('actionLoading: индикатор вместо подписи, ширина та же, нажатие не проходит', async () => {
+  const onAction = jest.fn();
+  const banner = (actionLoading: boolean) => (
+    <ErrorBanner
+      message={TEXT}
+      actionLabel="Повторить"
+      onAction={onAction}
+      actionLoading={actionLoading}
+    />
+  );
+  const { container, rerender } = await renderUI(banner(true));
+  const [action] = byRole(container, 'button');
+  const label = () => flatStyle(byText(action, 'Повторить')[0].parent!) ?? {};
+  const indicators = () => container.queryAll((node) => node.type === 'ActivityIndicator');
+
+  expect(indicators()).toHaveLength(1);
+  // Подпись невидима, но место занимает.
+  expect(label()).toEqual({ opacity: 0 });
+  expect(action.props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+  await press(action);
+  expect(onAction).not.toHaveBeenCalled();
+
+  await rerender(banner(false));
+  expect(indicators()).toHaveLength(0);
+  expect(label()).not.toHaveProperty('opacity');
+  await press(action);
+  expect(onAction).toHaveBeenCalledTimes(1);
+});

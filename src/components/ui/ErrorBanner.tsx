@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { opacity, radius, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -18,6 +18,8 @@ type ErrorBannerProps = {
   /** Кнопка появляется, если заданы и подпись, и onAction. */
   actionLabel?: string;
   onAction?: () => void;
+  /** Действие выполняется: вместо подписи индикатор, нажатия не проходят. */
+  actionLoading?: boolean;
 };
 
 export function ErrorBanner({
@@ -25,6 +27,7 @@ export function ErrorBanner({
   icon = 'warning-circle',
   actionLabel,
   onAction,
+  actionLoading = false,
 }: ErrorBannerProps) {
   const { colors } = useTheme();
 
@@ -42,15 +45,26 @@ export function ErrorBanner({
         </AppText>
       </View>
       {actionLabel && onAction ? (
+        // Не disabled: у неактивной кнопки пропал бы фокус, пока действие выполняется.
         <Pressable
           accessibilityRole="button"
           aria-label={actionLabel}
-          onPress={onAction}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          aria-busy={actionLoading}
+          aria-disabled={actionLoading}
+          onPress={actionLoading ? undefined : onAction}
+          style={({ pressed }) => [styles.action, pressed && !actionLoading && styles.pressed]}
         >
-          <AppText variant="labelStrong" color="danger" align="right">
-            {actionLabel}
-          </AppText>
+          {/* Подпись остаётся в разметке и держит ширину. */}
+          <View style={actionLoading && styles.hidden}>
+            <AppText variant="labelStrong" color="danger" align="right">
+              {actionLabel}
+            </AppText>
+          </View>
+          {actionLoading ? (
+            <View aria-hidden style={[StyleSheet.absoluteFill, styles.indicator]}>
+              <ActivityIndicator color={colors.danger} />
+            </View>
+          ) : null}
         </Pressable>
       ) : null}
     </View>
@@ -83,5 +97,12 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: opacity.pressed,
+  },
+  hidden: {
+    opacity: 0,
+  },
+  indicator: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
