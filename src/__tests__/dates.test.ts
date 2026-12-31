@@ -4,10 +4,13 @@ import {
   formatFullDate,
   formatHeader,
   formatMonthYear,
+  monthGrid,
+  monthOf,
   monthRange,
   monthShort,
   nextSalary,
   periodLabel,
+  shiftMonth,
   today,
   toMinskDate,
 } from '@/lib/dates';
@@ -209,4 +212,54 @@ describe('nextSalary', () => {
   it('без дат зарплаты возвращает null', () => {
     expect(nextSalary([], TODAY)).toBeNull();
   });
+});
+
+describe('monthGrid', () => {
+  const days = (year: number, month: number) => monthGrid(year, month).flat().filter(Boolean);
+  const column = (year: number, month: number) => monthGrid(year, month)[0].findIndex(Boolean);
+
+  // Название, год, месяц, дней, рядов, столбец первого дня.
+  test.each([
+    ['28 дней с понедельника', 2027, 2, 28, 4, 0],
+    ['29 дней, високосный', 2028, 2, 29, 5, 1],
+    ['30 дней с воскресенья', 2026, 11, 30, 6, 6],
+    ['31 день', 2026, 12, 31, 5, 1],
+    ['31 день с воскресенья', 2027, 8, 31, 6, 6],
+    ['январь после границы года', 2027, 1, 31, 5, 4],
+  ])('%s', (_name, year, month, count, rows, first) => {
+    const grid = monthGrid(year, month);
+    expect(days(year, month)).toHaveLength(count);
+    expect(grid).toHaveLength(rows);
+    grid.forEach((week) => {
+      expect(week).toHaveLength(7);
+      expect(week.some(Boolean)).toBe(true);
+    });
+    expect(column(year, month)).toBe(first);
+    expect(days(year, month)[0]).toBe(monthRange(year, month).from);
+    expect(days(year, month).at(-1)).toBe(monthRange(year, month).to);
+  });
+
+  test('понедельник всегда в первом столбце, числа идут подряд', () => {
+    for (let month = 1; month <= 12; month += 1) {
+      monthGrid(2026, month).forEach((week) => {
+        week.forEach((day, index) => {
+          if (day) expect((new Date(day).getUTCDay() + 6) % 7).toBe(index);
+        });
+      });
+      expect(days(2026, month)).toEqual([...days(2026, month)].sort());
+    }
+  });
+});
+
+test.each([
+  [2026, 12, 1, { year: 2027, month: 1 }],
+  [2027, 1, -1, { year: 2026, month: 12 }],
+  [2026, 6, 1, { year: 2026, month: 7 }],
+  [2026, 6, -1, { year: 2026, month: 5 }],
+])('shiftMonth: %i-%i, сдвиг %i', (year, month, delta, expected) => {
+  expect(shiftMonth({ year, month }, delta)).toEqual(expected);
+});
+
+test('monthOf берёт год и месяц даты', () => {
+  expect(monthOf('2026-12-30')).toEqual({ year: 2026, month: 12 });
 });

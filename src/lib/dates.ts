@@ -3,6 +3,9 @@ export type ISODate = string;
 
 export type Period = { from: ISODate; to: ISODate };
 
+/** Месяц от 1 до 12. */
+export type Month = { year: number; month: number };
+
 type MonthNames = { nominative: string; genitive: string; short: string; shortInDate: string };
 
 // Минск с 2011 года не переводит часы, поэтому хватает постоянного смещения без базы поясов.
@@ -118,6 +121,30 @@ export function monthRange(year: number, month: number): Period {
     // Нулевой день следующего месяца — последний день этого.
     to: fromUtcMs(Date.UTC(year, month, 0)),
   };
+}
+
+export function monthOf(date: ISODate): Month {
+  const { year, month } = parse(date);
+  return { year, month };
+}
+
+/** Месяц через delta месяцев, отрицательное число ведёт назад. */
+export function shiftMonth({ year, month }: Month, delta: number): Month {
+  return monthOf(fromUtcMs(Date.UTC(year, month - 1 + delta, 1)));
+}
+
+/** Недели месяца с понедельника; null: место вне месяца. */
+export function monthGrid(year: number, month: number): (ISODate | null)[][] {
+  const first = Date.UTC(year, month - 1, 1);
+  const before = (new Date(first).getUTCDay() + 6) % 7;
+  const count = parse(monthRange(year, month).to).day;
+
+  return Array.from({ length: Math.ceil((before + count) / 7) }, (_week, week) =>
+    Array.from({ length: 7 }, (_day, column) => {
+      const index = week * 7 + column - before;
+      return index >= 0 && index < count ? fromUtcMs(first + index * DAY_MS) : null;
+    }),
+  );
 }
 
 /** Подпись чипа: «Декабрь», «1–15 дек», «28 ноя – 5 дек»; год добавляется, если он не текущий. */
