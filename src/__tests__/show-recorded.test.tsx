@@ -47,7 +47,7 @@ function Probe() {
 
 beforeEach(() => {
   jest.useFakeTimers();
-  cancel.mockReset().mockResolvedValue(undefined);
+  cancel.mockReset().mockResolvedValue('done');
   invalidate.mockClear();
 });
 
@@ -93,7 +93,7 @@ test.each([
 });
 
 test('двойное нажатие: один запрос', async () => {
-  const reply = deferred<void>();
+  const reply = deferred<'done'>();
   cancel.mockReturnValue(reply.promise);
   const container = await show();
   await act(async () => {
@@ -101,7 +101,7 @@ test('двойное нажатие: один запрос', async () => {
     action(container).props.onClick({ nativeEvent: {} });
   });
   expect(action(container).props.accessibilityState).toMatchObject({ busy: true });
-  await act(async () => reply.resolve());
+  await act(async () => reply.resolve('done'));
   expect(cancel).toHaveBeenCalledTimes(1);
 });
 
@@ -131,12 +131,12 @@ test('вошёл другой профиль: прежняя кнопка нич
 });
 
 test('вышли, пока операция отменялась: сообщения и обновления нет', async () => {
-  const reply = deferred<void>();
+  const reply = deferred<'done'>();
   cancel.mockReturnValue(reply.promise);
   const container = await show();
   await press(action(container));
   renewSession();
-  await act(async () => reply.resolve());
+  await act(async () => reply.resolve('done'));
   expect(sees(container, CANCELLED)).toBe(false);
   expect(invalidate).not.toHaveBeenCalled();
 });

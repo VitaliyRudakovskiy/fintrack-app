@@ -1,15 +1,25 @@
+import { act } from 'react';
 import type { TestInstance } from 'test-renderer';
 
 import { getMe } from '@/api/auth';
-import type { Transaction } from '@/api/transactions';
+import { ApiError, NoResponseError } from '@/api/client';
+import { renewSession } from '@/api/currentSession';
+import { invalidateAfter } from '@/api/invalidate';
+import { cancelSavingsSpend } from '@/api/savings';
+import { deleteTransaction, type Transaction } from '@/api/transactions';
 import { OperationSheet } from '@/components/operation/OperationSheet';
-import { byRole, byText } from '@/test-utils/render';
-import { renderScreen, wait } from '@/test-utils/screen';
+import { byRole, byText, press } from '@/test-utils/render';
+import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+const mockShow = jest.fn();
+jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: mockShow }) }));
+jest.mock('@/api/invalidate', () => ({ invalidateAfter: jest.fn(async () => {}) }));
+jest.mock('@/api/savings', () => ({ cancelSavingsSpend: jest.fn() }));
+jest.mock('@/api/transactions', () => ({ deleteTransaction: jest.fn() }));
 jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
 jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
 jest.mock('@/api/categories', () => ({
@@ -40,6 +50,12 @@ const onClose = jest.fn();
 
 beforeEach(() => {
   jest.useFakeTimers();
+  for (const mock of [onClose, mockShow, invalidateAfter]) jest.mocked(mock).mockClear();
+  jest.mocked(deleteTransaction).mockReset().mockResolvedValue(undefined);
+  jest
+    .mocked(cancelSavingsSpend)
+    .mockReset()
+    .mockResolvedValue(undefined as never);
   jest
     .mocked(getMe)
     .mockReset()
@@ -125,4 +141,104 @@ test('пока панель уезжает, операция на месте', a
   expect(title(container)).toBe('Продукты');
   await wait(1000);
   expect(byRole(container, 'header')).toHaveLength(0);
+});
+
+const buttons = (container: TestInstance, label: string) =>
+  byRole(container, 'button').filter((node) => node.props.accessibilityLabel === label);
+const DELETE = 'Удалить операцию';
+const FAILED = 'Не удалось удалить. Попробуйте ещё раз';
+const modal = (container: TestInstance) =>
+  container.queryAll((node) => 'onRequestClose' in node.props)[0];
+
+describe('удаление своей операции', () => {
+  test.each<[string, Partial<Transaction>, string]>([
+    [
+      'расход',
+      {},
+      '42,70 вернутся на ваш баланс. Изменить операцию нельзя: удалите её и запишите новую.',
+    ],
+    [
+      'доход',
+      { type: 'income' },
+      '42,70 спишутся с вашего баланса. Изменить операцию нельзя: удалите её и запишите новую.',
+    ],
+  ])('%s: пояснение, один DELETE, панель закрыта без сообщения', async (_name, fields, text) => {
+    const { container } = await show(fields);
+    expect(sees(container, text)).toBe(true);
+    const reply = deferred<void>();
+    jest.mocked(deleteTransaction).mockReturnValueOnce(reply.promise);
+    const { onClick } = buttons(container, DELETE)[0].props;
+    await act(async () => {
+      onClick({ nativeEvent: {} });
+      onClick({ nativeEvent: {} });
+    });
+    expect(jest.mocked(deleteTransaction).mock.calls).toEqual([[7]]);
+    // Пока ответа нет, панель не закрыть.
+    await act(async () => modal(container).props.onRequestClose());
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => reply.resolve());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockShow).not.toHaveBeenCalled();
+    expect(jest.mocked(invalidateAfter).mock.calls).toEqual([['transaction']]);
+  });
+
+  test('уже удалили: сообщение, данные обновлены', async () => {
+    jest.mocked(deleteTransaction).mockRejectedValue(new ApiError(404, 'not_found'));
+    const { container } = await show();
+    await press(buttons(container, DELETE)[0]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockShow.mock.calls).toEqual([[{ tone: 'success', message: 'Операцию уже удалили' }]]);
+    expect(invalidateAfter).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([new NoResponseError('network', null), new ApiError(500, 'internal_error')])(
+    '%s: ошибка в панели, успех не показан, можно повторить',
+    async (reason) => {
+      jest.mocked(deleteTransaction).mockRejectedValueOnce(reason);
+      const { container } = await show();
+      await press(buttons(container, DELETE)[0]);
+      expect(sees(container, FAILED)).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(mockShow).not.toHaveBeenCalled();
+      expect(invalidateAfter).toHaveBeenCalledTimes(1);
+      await press(buttons(container, DELETE)[0]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(deleteTransaction).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  test('ошибка не переходит в следующее открытие', async () => {
+    jest.mocked(deleteTransaction).mockRejectedValueOnce(new ApiError(500, 'internal_error'));
+    const { container, rerender } = await show();
+    await press(buttons(container, DELETE)[0]);
+    await rerender(sheet(null));
+    await rerender(sheet({ ...OPERATION, id: 8 }));
+    expect(sees(container, FAILED)).toBe(false);
+  });
+
+  test('сеанс закончился: ни сообщения, ни нового запроса', async () => {
+    const { container } = await show();
+    jest.mocked(deleteTransaction).mockImplementationOnce(async () => {
+      renewSession();
+      throw new ApiError(401, 'unauthorized');
+    });
+    await press(buttons(container, DELETE)[0]);
+    await press(buttons(container, DELETE)[0]);
+    expect(deleteTransaction).toHaveBeenCalledTimes(1);
+    expect(sees(container, FAILED)).toBe(false);
+    expect(invalidateAfter).not.toHaveBeenCalled();
+  });
+
+  test.each<[string, Partial<Transaction>]>([
+    ['чужая', { author_id: 2 }],
+    ['своя трата из копилки', { source: 'savings_spend' }],
+  ])('%s: кнопки нет', async (_name, fields) => {
+    expect(buttons((await show(fields)).container, DELETE)).toHaveLength(0);
+  });
+
+  test('профиль не загружен: кнопки нет', async () => {
+    jest.mocked(getMe).mockReturnValue(new Promise(() => {}));
+    expect(buttons((await show()).container, DELETE)).toHaveLength(0);
+  });
 });

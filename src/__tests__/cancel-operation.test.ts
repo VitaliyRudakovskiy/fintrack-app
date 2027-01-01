@@ -16,13 +16,13 @@ test.each([
   ['manual', 'DELETE', '/transactions/7'],
   ['savings_spend', 'POST', '/savings/spends/7/cancel'],
 ] as const)('%s: %s %s', async (source, method, path) => {
-  await cancelOperation({ id: 7, source });
+  expect(await cancelOperation({ id: 7, source })).toBe('done');
   expect(send.mock.calls).toEqual([[method, path]]);
 });
 
-test('операции уже нет: это успех', async () => {
+test('операции уже нет: не ошибка, но отличается', async () => {
   send.mockRejectedValue(new ApiError(404, 'not_found'));
-  await expect(cancelOperation({ id: 7, source: 'manual' })).resolves.toBeUndefined();
+  await expect(cancelOperation({ id: 7, source: 'manual' })).resolves.toBe('gone');
 });
 
 test.each([

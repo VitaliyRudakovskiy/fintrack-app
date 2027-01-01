@@ -39,7 +39,10 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
-jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
+jest.mock('@/components/ui/Snackbar', () => ({
+  useSnackbarOffset: jest.fn(),
+  useSnackbar: () => ({ show: jest.fn() }),
+}));
 jest.mock('@/lib/period', () => ({
   usePeriod: () => ({ ...mockPeriod, label: 'Декабрь', showDate: mockShowDate }),
 }));

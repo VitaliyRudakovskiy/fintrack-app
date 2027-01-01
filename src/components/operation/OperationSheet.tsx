@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { getCategories } from '@/api/categories';
@@ -10,13 +10,18 @@ import { useMe } from '@/api/useMe';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Button } from '@/components/ui/Button';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { Icon } from '@/components/ui/Icon';
 import { formatFullDate } from '@/lib/dates';
+import { formatMoney } from '@/lib/money';
 import { genitiveName } from '@/lib/names';
 import { spokenProps } from '@/lib/spokenProps';
 import { categoryColor } from '@/theme/category-color';
 import { radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
+
+import { useDeleteOperation } from './useDeleteOperation';
 
 const PLATE_SIZE = 52;
 const ICON_SIZE = 26;
@@ -24,7 +29,7 @@ const GAP = 14;
 
 type OperationSheetProps = { operation: Transaction | null; onClose: () => void };
 
-/** Все данные операции. */
+/** Все данные операции и её удаление. */
 export function OperationSheet({ operation, onClose }: OperationSheetProps) {
   // Пока панель уезжает, операция в ней прежняя.
   const [shown, setShown] = useState(operation);
@@ -47,6 +52,17 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
   });
   const { data: me } = useMe();
 
+  const { remove, deleting, error, clearError } = useDeleteOperation(operation, onClose);
+  const close = () => {
+    if (!deleting) onClose();
+  };
+  // При открытии, а не при закрытии: панель уезжает со своим содержимым.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) clearError();
+  }
+
   const { amount_cents: cents, type, source, date, note } = operation;
   const income = type === 'income';
   const category = categories?.find(({ id }) => id === operation.category_id);
@@ -55,8 +71,32 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
   const place =
     source === 'savings_spend' ? 'Общая копилка' : own ? 'Мой баланс' : author && balanceOf(author);
 
+  let footer: ReactNode;
+  if (own && source === 'manual') {
+    footer = (
+      <View style={styles.content}>
+        <AppText variant="caption" color="ink-3">
+          {`${formatMoney(cents)} ${income ? 'спишутся с вашего баланса' : 'вернутся на ваш баланс'}. Изменить операцию нельзя: удалите её и запишите новую.`}
+        </AppText>
+        {error ? <ErrorBanner message={error} /> : null}
+        <Button
+          title="Удалить операцию"
+          variant="danger"
+          fullWidth
+          loading={deleting}
+          onPress={() => void remove()}
+        />
+      </View>
+    );
+  }
+
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={category?.name ?? 'Операция'}>
+    <BottomSheet
+      visible={visible}
+      onClose={close}
+      title={category?.name ?? 'Операция'}
+      footer={footer}
+    >
       <View style={styles.content}>
         <View style={styles.amount}>
           <View

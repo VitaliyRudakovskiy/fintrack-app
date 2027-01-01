@@ -20,6 +20,7 @@ jest.mock('@/api/transactions', () => ({ getTransactions: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: jest.fn() }) }));
 jest.mock('@/api/useMe', () => ({ useMe: () => ({ data: { id: 1 } }) }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 jest.mock('@/api/profiles', () => ({ getProfiles: jest.fn() }));
