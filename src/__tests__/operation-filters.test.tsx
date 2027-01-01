@@ -29,6 +29,7 @@ jest.mock('@/components/ui/RefreshScrollView', () => ({
 }));
 const mockParams: { reveal?: string } = {};
 const mockShowDate = jest.fn();
+let mockPeriod = { from: '2026-12-01', to: '2026-12-31' };
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => mockParams,
@@ -40,12 +41,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
 jest.mock('@/lib/period', () => ({
-  usePeriod: () => ({
-    from: '2026-12-01',
-    to: '2026-12-31',
-    label: 'Декабрь',
-    showDate: mockShowDate,
-  }),
+  usePeriod: () => ({ ...mockPeriod, label: 'Декабрь', showDate: mockShowDate }),
 }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 jest.mock('@/api/profiles', () => ({
@@ -76,6 +72,7 @@ function Probe() {
 }
 
 beforeEach(() => {
+  mockPeriod = PERIOD;
   jest.useFakeTimers({ now: new Date('2026-12-30T10:00:00Z') });
   loadCategories.mockReset().mockResolvedValue(CATEGORIES);
   // По 30 операций в день.
@@ -193,6 +190,71 @@ test('пока новый список грузится, чипы на мест�
   await wait(0);
   expect(sees(container, 'Здесь появятся расходы и доходы')).toBe(false);
   expect(button(container, 'Записать')).toBeUndefined();
+});
+
+describe('ничего не нашлось', () => {
+  const TITLE = 'За эти даты ничего не нашлось';
+  const FILTERED = 'Уберите часть фильтров или выберите другой период.';
+  const PERIOD_ONLY = 'Выберите другой период.';
+  const START = 'Здесь появятся расходы и доходы';
+  const TEXTS = [TITLE, FILTERED, PERIOD_ONLY, START];
+  const november = { from: '2026-11-01', to: '2026-11-30' };
+  const half = { from: '2026-12-01', to: '2026-12-15' };
+
+  test.each<[string, typeof PERIOD, Partial<OperationFilters>, string[], string | undefined]>([
+    ['фильтры, текущий месяц', PERIOD, { type: 'income' }, [TITLE, FILTERED], 'Сбросить фильтры'],
+    ['фильтры, другой месяц', november, { authorId: 2 }, [TITLE, FILTERED], 'Сбросить фильтры'],
+    ['другой месяц', november, {}, [TITLE, PERIOD_ONLY], undefined],
+    ['часть текущего месяца', half, {}, [TITLE, PERIOD_ONLY], undefined],
+    ['текущий месяц', PERIOD, {}, [START], 'Записать'],
+  ])('%s', async (_name, period, filters, texts, action) => {
+    server = [];
+    mockPeriod = period;
+    const { container } = await show();
+    await set(filters);
+    expect(TEXTS.filter((text) => sees(container, text))).toEqual(texts);
+    for (const label of ['Сбросить фильтры', 'Записать']) {
+      expect([label, button(container, label) !== undefined]).toEqual([label, label === action]);
+    }
+    // Чипы остаются рабочими.
+    await press(byRole(container, 'button')[1]);
+    expect(button(container, 'Показать')).toBeDefined();
+  });
+
+  test('сброс убирает фильтры, период прежний', async () => {
+    server = server.filter(({ type }) => type === 'expense');
+    const { container } = await show();
+    await set({ type: 'income', authorId: 2 });
+    await press(button(container, 'Сбросить фильтры')!);
+    await wait(0);
+    expect(current.filters).toEqual({ type: null, categoryId: null, authorId: null });
+    expect(load.mock.calls.every(([query]) => query?.from === PERIOD.from)).toBe(true);
+    expect(sees(container, '30 декабря') || sees(container, 'Сегодня')).toBe(true);
+    expect(mockShowDate).not.toHaveBeenCalled();
+    expect(sees(container, TITLE)).toBe(false);
+  });
+
+  test('пустой список не обновился: только ошибка', async () => {
+    server = [];
+    const { container, client } = await show();
+    expect(sees(container, START)).toBe(true);
+    load.mockRejectedValue(new Error('нет сети'));
+    await act(async () => void client.invalidateQueries());
+    await wait(0);
+    expect(sees(container, 'Не удалось загрузить')).toBe(true);
+    expect(TEXTS.filter((text) => sees(container, text))).toEqual([]);
+  });
+
+  test('загрузка и ошибка: о пустоте ни слова', async () => {
+    const { container } = await show();
+    load.mockReturnValueOnce(new Promise(() => {}));
+    await set({ type: 'income' });
+    expect(TEXTS.filter((text) => sees(container, text))).toEqual([]);
+    load.mockRejectedValueOnce(new Error('нет сети'));
+    await set({ type: 'expense' });
+    expect(sees(container, 'Не удалось загрузить')).toBe(true);
+    expect(TEXTS.filter((text) => sees(container, text))).toEqual([]);
+  });
 });
 
 describe('после записи с неизвестным исходом', () => {

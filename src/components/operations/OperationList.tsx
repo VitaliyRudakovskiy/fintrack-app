@@ -15,8 +15,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadError } from '@/components/ui/LoadError';
 import { RefreshScrollView } from '@/components/ui/RefreshScrollView';
 import { Skeleton, SkeletonRows } from '@/components/ui/Skeleton';
-import { formatDay, type ISODate, type Period } from '@/lib/dates';
-import type { filterQuery } from '@/lib/operationFilters';
+import { formatDay, monthOf, monthRange, type ISODate, type Period } from '@/lib/dates';
+import { useOperationFilters, type filterQuery } from '@/lib/operationFilters';
 import { groupByDay, operationSubtitle, type DaySection } from '@/lib/operations';
 import { useToday } from '@/lib/useToday';
 import { spacing } from '@/theme/layout';
@@ -26,6 +26,7 @@ import { useTransactionPages } from './useTransactionPages';
 
 const ROW_HEIGHT = 64;
 const SKELETONS = 6;
+const NOT_FOUND = 'За эти даты ничего не нашлось';
 const REFRESHED = [queryKeys.transactions.all, queryKeys.categories, queryKeys.profiles];
 
 type DayItem = Pick<DaySection, 'date' | 'totalCents'> & { key: string; first: boolean };
@@ -73,6 +74,10 @@ export function OperationList({ from, to, filters }: OperationListProps) {
   const [opened, setOpened] = useState<Transaction | null>(null);
   const list = useTransactionPages({ from, to, ...filters });
   const filtered = Object.keys(filters).length > 0;
+  const { reset } = useOperationFilters();
+  const { year, month } = monthOf(today);
+  const current = monthRange(year, month);
+  const isCurrentMonth = from === current.from && to === current.to;
   const categories = useQuery({
     queryKey: queryKeys.categories,
     queryFn: ({ signal }) => getCategories(signal),
@@ -121,7 +126,21 @@ export function OperationList({ from, to, filters }: OperationListProps) {
           <RefreshScrollView {...props} refreshing={refreshing} onRefresh={onRefresh} />
         )}
         ListEmptyComponent={
-          ready && filtered ? undefined : ready ? (
+          ready && failed ? undefined : ready && filtered ? (
+            <EmptyState
+              icon="magnifying-glass"
+              title={NOT_FOUND}
+              message="Уберите часть фильтров или выберите другой период."
+              actionLabel="Сбросить фильтры"
+              onAction={reset}
+            />
+          ) : ready && !isCurrentMonth ? (
+            <EmptyState
+              icon="magnifying-glass"
+              title={NOT_FOUND}
+              message="Выберите другой период."
+            />
+          ) : ready ? (
             <EmptyState
               icon="list-bullets"
               title="Здесь появятся расходы и доходы"
