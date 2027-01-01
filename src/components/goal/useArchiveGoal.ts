@@ -3,11 +3,11 @@ import { useState } from 'react';
 
 import { closeGoal } from '@/api/closeGoal';
 import { currentSession } from '@/api/currentSession';
-import { getGoal, type Goal } from '@/api/goals';
+import type { Goal } from '@/api/goals';
 import { invalidateAfter } from '@/api/invalidate';
 import { queryKeys } from '@/api/keys';
 import { LOST_GOAL } from '@/components/operation/moneyFormState';
-import { useFreshRead } from '@/components/operation/useFreshRead';
+import type { ReadFresh } from '@/components/operation/useFreshRead';
 import { useSnackbar } from '@/components/ui/Snackbar';
 import { formatMoney } from '@/lib/money';
 
@@ -25,11 +25,10 @@ function messageOf({ current_cents: cents }: Goal): string {
 }
 
 /** Закрытие цели: ask перечитывает её и открывает окно, dialog — свойства окна. */
-export function useArchiveGoal(id: number) {
+export function useArchiveGoal(id: number, readFresh: ReadFresh<Goal>) {
   const client = useQueryClient();
   const { show } = useSnackbar();
   const queryKey = queryKeys.goals.detail(id);
-  const readFresh = useFreshRead({ queryKey, queryFn: ({ signal }) => getGoal(id, signal) });
   // Запрос из прежнего сеанса ушёл бы с токеном другого профиля.
   const [session] = useState(currentSession);
   /** Цель, которую человек видит в окне: её сумма и уйдёт на сервер. */

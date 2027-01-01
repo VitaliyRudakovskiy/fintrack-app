@@ -24,6 +24,7 @@ import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 import { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
 import { TagIcon } from 'phosphor-react-native/src/icons/Tag';
 import { TargetIcon } from 'phosphor-react-native/src/icons/Target';
+import { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 import { UserIcon } from 'phosphor-react-native/src/icons/User';
 import { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';
 import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
@@ -62,4 +63,5 @@ export const interfaceIcons = {
   'sign-out': SignOutIcon,
   archive: ArchiveIcon,
   target: TargetIcon,
+  trash: TrashIcon,
 } as const;

@@ -10,11 +10,14 @@ type FreshRead<T> = {
   queryFn: (context: { signal: AbortSignal }) => Promise<T>;
 };
 
+/** onMissing: данных больше нет (404). Без него об этом сообщает сам экран. */
+export type ReadFresh<T> = (onData: (data: T) => void, onMissing?: () => void) => Promise<void>;
+
 /**
  * Перечитывает данные перед окном подтверждения: суммы в нём должны быть сегодняшними.
  * Нажатия во время чтения пропускает. Не прочиталось: сообщает и onData не вызывает.
  */
-export function useFreshRead<T>({ queryKey, queryFn }: FreshRead<T>) {
+export function useFreshRead<T>({ queryKey, queryFn }: FreshRead<T>): ReadFresh<T> {
   const client = useQueryClient();
   const { show } = useSnackbar();
   const reading = useRef(false);
@@ -28,7 +31,7 @@ export function useFreshRead<T>({ queryKey, queryFn }: FreshRead<T>) {
     };
   }, [focused]);
 
-  return async (onData: (data: T) => void): Promise<void> => {
+  return async (onData, onMissing) => {
     if (reading.current) return;
     reading.current = true;
     try {
@@ -37,9 +40,11 @@ export function useFreshRead<T>({ queryKey, queryFn }: FreshRead<T>) {
       const data = await client.fetchQuery({ queryKey, queryFn, staleTime: 0 });
       if (here.current) onData(data);
     } catch (error) {
-      // О конце сеанса и о пропавших данных сообщает сам экран.
-      const known = error instanceof ApiError && [401, 404].includes(error.status);
-      if (here.current && !known) show({ tone: 'error', message: 'Не удалось загрузить' });
+      const status = error instanceof ApiError ? error.status : null;
+      // Окончание сеанса обрабатывает вход.
+      if (!here.current || status === 401) return;
+      if (status === 404) onMissing?.();
+      else show({ tone: 'error', message: 'Не удалось загрузить' });
     } finally {
       reading.current = false;
     }

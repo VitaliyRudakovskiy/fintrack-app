@@ -10,7 +10,9 @@ import { ClosedGoal } from '@/components/goal/ClosedGoal';
 import { QuickDeposit } from '@/components/goal/QuickDeposit';
 import { RECENT, RecentDeposits } from '@/components/goal/RecentDeposits';
 import { useArchiveGoal } from '@/components/goal/useArchiveGoal';
+import { useDeleteGoal } from '@/components/goal/useDeleteGoal';
 import { isNotFound, useLeaveMissingGoal } from '@/components/goal/useLeaveMissingGoal';
+import { useFreshRead } from '@/components/operation/useFreshRead';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -34,17 +36,22 @@ export default function GoalScreen() {
   const goalId = parseGoalId(useLocalSearchParams<{ id: string }>().id);
   const id = goalId ?? 0;
   const queryKey = queryKeys.goals.detail(id);
-  const { data, error, isError, refetch } = useQuery({
+  const query = {
     queryKey,
-    queryFn: ({ signal }) => getGoal(id, signal),
-    enabled: goalId !== null,
-  });
+    queryFn: ({ signal }: { signal: AbortSignal }) => getGoal(id, signal),
+  };
+  // Одно чтение на оба окна: второе отменило бы первое.
+  const readFresh = useFreshRead(query);
+  const archive = useArchiveGoal(id, readFresh);
+  const removal = useDeleteGoal(id, readFresh);
+  const exists = goalId !== null && !removal.deleted;
+  const { data, error, isError, refetch } = useQuery({ ...query, enabled: exists });
   const archived = data?.status === 'archived';
   const recentKey = queryKeys.goalDeposits.byGoal(id, RECENT);
   const recent = useQuery({
     queryKey: recentKey,
     queryFn: ({ signal }) => getGoalDeposits(id, RECENT, signal),
-    enabled: goalId !== null && !archived,
+    enabled: exists && !archived,
   });
   const keys = [queryKey, recentKey, queryKeys.profiles];
   useRefreshOnFocus(keys);
@@ -52,8 +59,8 @@ export default function GoalScreen() {
   const { retrying, retry } = useRetry(refetch);
 
   const missing = goalId === null || isNotFound(error) || isNotFound(recent.error);
-  useLeaveMissingGoal(missing);
-  const archive = useArchiveGoal(id);
+  // Удалил сам человек: сообщать ему об этом незачем.
+  useLeaveMissingGoal(missing && !removal.deleted);
   const failed = !missing && (isError || retrying);
 
   if (!data && failed) {
@@ -106,16 +113,33 @@ export default function GoalScreen() {
                     trailing="chevron"
                     onPress={archive.ask}
                   />
+                  {data.current_cents === 0 ? (
+                    <>
+                      <ListRow
+                        icon="trash"
+                        title="Удалить цель"
+                        tone="danger"
+                        onPress={removal.ask}
+                      />
+                      <AppText variant="caption" color="ink-3">
+                        Удалить можно только цель, которую ни разу не пополняли.
+                      </AppText>
+                    </>
+                  ) : null}
                 </>
               ) : null}
             </View>
           )}
         </MoneyLayer>
       </LayerStack>
-      {/* Закрытую и удалённую спрашивать не о чем. */}
+      {/* О закрытой и удалённой спрашивать нечего. */}
       <ConfirmDialog
         {...archive.dialog}
         visible={archive.dialog.visible && !archived && !missing}
+      />
+      <ConfirmDialog
+        {...removal.dialog}
+        visible={removal.dialog.visible && !archived && !missing}
       />
     </Screen>
   );
