@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { ApiError } from '@/api/client';
-import { getGoal, type Goal } from '@/api/goals';
+import { getGoal, getGoalDeposits, type Goal } from '@/api/goals';
 import { queryKeys } from '@/api/keys';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useRetry } from '@/api/useRetry';
 import { QuickDeposit } from '@/components/goal/QuickDeposit';
-import { useLeaveMissingGoal } from '@/components/goal/useLeaveMissingGoal';
+import { RECENT, RecentDeposits } from '@/components/goal/RecentDeposits';
+import { isNotFound, useLeaveMissingGoal } from '@/components/goal/useLeaveMissingGoal';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { ListRow } from '@/components/ui/ListRow';
@@ -28,17 +28,26 @@ const CAPTION = { width: 260, height: 23 };
 
 export default function GoalScreen() {
   const goalId = parseGoalId(useLocalSearchParams<{ id: string }>().id);
-  const queryKey = queryKeys.goals.detail(goalId ?? 0);
+  const id = goalId ?? 0;
+  const queryKey = queryKeys.goals.detail(id);
   const { data, error, isError, refetch } = useQuery({
     queryKey,
-    queryFn: ({ signal }) => getGoal(goalId ?? 0, signal),
+    queryFn: ({ signal }) => getGoal(id, signal),
     enabled: goalId !== null,
   });
-  useRefreshOnFocus([queryKey]);
-  const { refreshing, onRefresh } = useRefreshByUser([queryKey]);
+  const archived = data?.status === 'archived';
+  const recentKey = queryKeys.goalDeposits.byGoal(id, RECENT);
+  const recent = useQuery({
+    queryKey: recentKey,
+    queryFn: ({ signal }) => getGoalDeposits(id, RECENT, signal),
+    enabled: goalId !== null && !archived,
+  });
+  const keys = [queryKey, recentKey, queryKeys.profiles];
+  useRefreshOnFocus(keys);
+  const { refreshing, onRefresh } = useRefreshByUser(keys);
   const { retrying, retry } = useRetry(refetch);
 
-  const missing = goalId === null || (error instanceof ApiError && error.status === 404);
+  const missing = goalId === null || isNotFound(error) || isNotFound(recent.error);
   useLeaveMissingGoal(missing);
   const failed = !missing && (isError || retrying);
 
@@ -69,16 +78,19 @@ export default function GoalScreen() {
           ) : null}
         </MoneyLayer>
         <MoneyLayer tone="surface">
-          {data?.status === 'active' ? (
+          {archived || missing ? null : (
             <View style={styles.actions}>
-              <ListRow
-                icon="pencil-simple"
-                title="Название и сумма"
-                trailing="chevron"
-                onPress={() => router.navigate(`/goals/${data.id}/edit`)}
-              />
+              <RecentDeposits goalId={id} deposits={recent} />
+              {data ? (
+                <ListRow
+                  icon="pencil-simple"
+                  title="Название и сумма"
+                  trailing="chevron"
+                  onPress={() => router.navigate(`/goals/${id}/edit`)}
+                />
+              ) : null}
             </View>
-          ) : null}
+          )}
         </MoneyLayer>
       </LayerStack>
     </Screen>

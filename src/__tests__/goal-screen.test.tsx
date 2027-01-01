@@ -22,7 +22,10 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: mockShow }) }));
-jest.mock('@/api/goals', () => ({ getGoal: jest.fn() }));
+jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
+jest.mock('@/api/auth', () => ({ getMe: async () => ({ id: 1 }) }));
+jest.mock('@/api/profiles', () => ({ getProfiles: async () => [] }));
+jest.mock('@/api/goals', () => ({ getGoal: jest.fn(), getGoalDeposits: async () => [] }));
 
 const GOAL = {
   id: 7,

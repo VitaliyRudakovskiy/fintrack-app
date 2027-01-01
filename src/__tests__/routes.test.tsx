@@ -140,8 +140,8 @@ test.each([
   ['/savings/deposits', 'Пополнения', SLIDE_SIDE],
   ['/goals/new', 'Новая цель', SLIDE_UP],
   ['/goals/closed', 'Закрытые цели', SLIDE_SIDE],
-  // Вместо заголовка название цели, а она ещё грузится.
-  ['/goals/1', null, SLIDE_SIDE],
+  // Вместо заголовка название цели, а она ещё грузится: пока виден только заголовок блока.
+  ['/goals/1', 'Пополнения', SLIDE_SIDE],
   ['/goals/1/edit', 'Изменить цель', SLIDE_UP],
   ['/goals/1/deposits', 'Пополнения', SLIDE_SIDE],
   ['/profile', 'Профиль', SLIDE_SIDE],
