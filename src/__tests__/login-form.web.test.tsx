@@ -19,7 +19,12 @@ test('поля лежат в form, её отправка страницу не �
 });
 
 describe('useRevealOnKeyboard', () => {
-  const names = ['document', 'visualViewport', 'requestAnimationFrame'] as const;
+  const names = [
+    'document',
+    'visualViewport',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+  ] as const;
   const originals = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
   const define = (name: string, value: unknown) =>
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -41,6 +46,12 @@ describe('useRevealOnKeyboard', () => {
   };
   let page: EventTarget & { activeElement?: object };
   let viewport: EventTarget;
+  let frames: Map<number, () => void>;
+  const runFrames = () => {
+    const waiting = [...frames.values()];
+    frames.clear();
+    for (const run of waiting) run();
+  };
 
   beforeEach(() => {
     order.length = 0;
@@ -48,10 +59,14 @@ describe('useRevealOnKeyboard', () => {
     viewport = new EventTarget();
     define('document', page);
     define('visualViewport', viewport);
+    frames = new Map();
+    let last = 0;
     define('requestAnimationFrame', (run: () => void) => {
-      run();
-      return 1;
+      last += 1;
+      frames.set(last, run);
+      return last;
     });
+    define('cancelAnimationFrame', (id: number) => frames.delete(id));
   });
 
   afterEach(() => {
@@ -71,8 +86,10 @@ describe('useRevealOnKeyboard', () => {
     await renderUI(<Probe />);
     page.activeElement = field;
     page.dispatchEvent(new Event('focusin'));
+    runFrames();
     expect(order).toEqual(['кнопка', 'поле']);
     viewport.dispatchEvent(new Event('resize'));
+    runFrames();
     expect(order).toEqual(['кнопка', 'поле', 'кнопка', 'поле']);
   });
 
@@ -81,11 +98,23 @@ describe('useRevealOnKeyboard', () => {
     for (const target of [alien, link]) {
       page.activeElement = target;
       viewport.dispatchEvent(new Event('resize'));
+      runFrames();
     }
     page.activeElement = field;
     await rerender(null);
     page.dispatchEvent(new Event('focusin'));
     viewport.dispatchEvent(new Event('resize'));
+    runFrames();
+    expect(order).toEqual([]);
+  });
+
+  test('экран закрыт до следующего кадра: прокрутки нет', async () => {
+    const { rerender } = await renderUI(<Probe />);
+    page.activeElement = field;
+    page.dispatchEvent(new Event('focusin'));
+    expect(frames.size).toBe(1);
+    await rerender(null);
+    runFrames();
     expect(order).toEqual([]);
   });
 });

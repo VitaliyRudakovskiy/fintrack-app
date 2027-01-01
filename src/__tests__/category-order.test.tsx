@@ -204,6 +204,18 @@ describe('useOrderedCategories', () => {
     expect(ids(result.categories)).toEqual([4, 1, 2, 5]);
   });
 
+  test('экран закрыт раньше 3 с: таймера не остаётся', async () => {
+    loadTransactions.mockReturnValue(new Promise(() => {}));
+    const start = jest.spyOn(globalThis, 'setTimeout');
+    const stop = jest.spyOn(globalThis, 'clearTimeout');
+    const { close } = await open();
+    const index = start.mock.calls.findIndex(([, ms]) => ms === 3_000);
+    const timer = start.mock.results[index].value;
+    expect(stop).not.toHaveBeenCalledWith(timer);
+    await close();
+    expect(stop).toHaveBeenCalledWith(timer);
+  });
+
   test.each([
     ['кэша нет: порядок API', undefined, [1, 2, 4, 5]],
     ['есть старый кэш: порядок по нему', operations(2), [2, 1, 4, 5]],

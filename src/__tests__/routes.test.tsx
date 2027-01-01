@@ -1,12 +1,13 @@
 // Настоящие маршруты и навигатор: проверяется, что и поверх чего открывается.
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { ExpoRoot } from 'expo-router/build/ExpoRoot';
 import { requireContextWithOverrides } from 'expo-router/build/testing-library/context-stubs';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { queryClient } from '@/api/queryClient';
 import { useSession } from '@/api/session';
+import ReportScreen from '@/app/(tabs)/report';
 import ClosedGoalsScreen from '@/app/goals/closed';
 import { getItem } from '@/lib/storage';
 import { byRole, press } from '@/test-utils/render';
@@ -33,7 +34,27 @@ function ClosedGoals() {
   return <ClosedGoalsScreen />;
 }
 
-const context = requireContextWithOverrides('src/app', { 'goals/closed': ClosedGoals });
+const onReportPress = jest.fn<void, [{ preventDefault: () => void }]>();
+const onState = jest.fn();
+
+/** Раздел, который сам решает, что делать при нажатии на его вкладку. */
+function Report() {
+  const navigation = useNavigation();
+  useEffect(() => {
+    const unsubscribe = [
+      // Тип общий для всех навигаторов, tabPress знает только меню.
+      navigation.addListener('tabPress' as never, onReportPress as never),
+      navigation.addListener('state', onState),
+    ];
+    return () => unsubscribe.forEach((stop) => stop());
+  }, [navigation]);
+  return <ReportScreen />;
+}
+
+const context = requireContextWithOverrides('src/app', {
+  'goals/closed': ClosedGoals,
+  '(tabs)/report': Report,
+});
 
 /** Заголовки «Главной» и «Накоплений». */
 const HOME = 'Мой баланс, BYN';
@@ -47,6 +68,7 @@ let token: string | null;
 
 beforeEach(() => {
   token = 'token-1';
+  onReportPress.mockReset();
   mockRequest.mockReset().mockReturnValue(new Promise(() => {}));
   jest.mocked(getItem).mockImplementation(async () => ({ ok: true, value: token }));
 });
@@ -138,6 +160,29 @@ test('«Назад» идёт по разделам в порядке посещ
   expect(title()).toEqual(['Операции']);
   await goBack();
   expect(title()).toEqual([HOME]);
+});
+
+test('нажатие на открытую вкладку не меняет историю', async () => {
+  await open('/');
+  await press(find('tab', 'Отчёт'));
+  onState.mockClear();
+  await press(find('tab', 'Отчёт'));
+  expect(onReportPress).toHaveBeenCalledTimes(1);
+  expect(onState).not.toHaveBeenCalled();
+  await goBack();
+  expect(title()).toEqual([HOME]);
+});
+
+test('раздел может отменить переход по нажатию на вкладку', async () => {
+  await open('/report');
+  await press(find('tab', 'Главная'));
+  onReportPress.mockImplementation((event) => event.preventDefault());
+  await press(find('tab', 'Отчёт'));
+  expect(activeTab()).toEqual(['Главная']);
+
+  onReportPress.mockReset();
+  await press(find('tab', 'Отчёт'));
+  expect(activeTab()).toEqual(['Отчёт']);
 });
 
 test('«+» открывает запись поверх раздела, двойное нажатие второго экрана не даёт', async () => {

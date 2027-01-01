@@ -137,6 +137,19 @@ describe('запуск', () => {
   });
 });
 
+test('провайдер размонтирован до ответа хранилища: токен не меняется', async () => {
+  const late = deferred<ReadResult>();
+  read.mockReturnValueOnce(late.promise);
+  await start();
+  await act(async () => root.unmount());
+
+  stored = 'token-2';
+  await start();
+  late.resolve({ ok: true, value: 'token-1' });
+  await settle();
+  expect(await sentToken()).toBe('Bearer token-2');
+});
+
 describe('useMe', () => {
   test('профиль берётся из GET /auth/me с сохранённым токеном', async () => {
     stored = 'token-1';
@@ -226,6 +239,19 @@ describe('signOut', () => {
     expect(client.getMutationCache().getAll()).toHaveLength(0);
     expect(await sentToken()).toBeUndefined();
     await act(async () => extra.unmount());
+  });
+
+  test('запись отклонилась: следующие всё равно выполняются', async () => {
+    await start();
+    write.mockRejectedValueOnce(new Error('сбой хранилища'));
+    await act(async () => {
+      await expect(seen().session.signIn('token-1', ANNA)).rejects.toThrow('сбой хранилища');
+    });
+    stored = 'token-1';
+    await signOut();
+    expect(stored).toBeNull();
+    await signIn('token-2', MAKSIM);
+    expect(stored).toBe('token-2');
   });
 
   test('токена и данных нет сразу, до ответа хранилища', async () => {

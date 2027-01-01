@@ -28,7 +28,8 @@ let lastWrite: Promise<unknown> = Promise.resolve();
 /** По очереди: иначе поздняя запись вернула бы токен после выхода. */
 function inOrder<T>(write: () => Promise<T>): Promise<T> {
   const result = lastWrite.then(write);
-  lastWrite = result;
+  // Без catch одна сбойная запись остановила бы все следующие.
+  lastWrite = result.catch(() => {});
   return result;
 }
 
