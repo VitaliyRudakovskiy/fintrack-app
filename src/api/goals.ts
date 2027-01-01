@@ -58,9 +58,14 @@ export function depositGoal(
   return request<GoalDepositReceipt>('POST', `/goals/${goalId}/deposit`, { body, idempotencyKey });
 }
 
-/** Необратимо: накопленное считается потраченным. */
-export function archiveGoal(id: number): Promise<Goal> {
-  return request<Goal>('POST', `/goals/${id}/archive`);
+/**
+ * Необратимо: накопленное считается потраченным. Если в цели уже не expectedCents,
+ * сервер её не закроет: 409 goal_changed.
+ */
+export function archiveGoal(id: number, expectedCents: number): Promise<Goal> {
+  return request<Goal>('POST', `/goals/${id}/archive`, {
+    body: { expected_cents: expectedCents },
+  });
 }
 
 export function cancelGoalDeposit(depositId: number): Promise<void> {

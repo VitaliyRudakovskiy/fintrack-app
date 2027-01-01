@@ -86,7 +86,7 @@ it.each<
   ['createGoal', () => createGoal(INPUT), 'POST', '/goals', GOAL, INPUT],
   ['updateGoal', () => updateGoal(3, INPUT), 'PUT', '/goals/3', GOAL, INPUT],
   ['deleteGoal', () => deleteGoal(3), 'DELETE', '/goals/3', undefined, undefined],
-  ['archiveGoal', () => archiveGoal(3), 'POST', '/goals/3/archive', GOAL, undefined],
+  ['archiveGoal', () => archiveGoal(3, 0), 'POST', '/goals/3/archive', GOAL, { expected_cents: 0 }],
   [
     'cancelGoalDeposit',
     () => cancelGoalDeposit(8),
@@ -135,7 +135,7 @@ it.each<[name: string, call: () => Promise<unknown>]>([
   ['updateGoal', () => updateGoal(3, INPUT)],
   ['deleteGoal', () => deleteGoal(3)],
   ['depositGoal', () => depositGoal(3, MONEY, 'key-1')],
-  ['archiveGoal', () => archiveGoal(3)],
+  ['archiveGoal', () => archiveGoal(3, 20000)],
   ['cancelGoalDeposit', () => cancelGoalDeposit(8)],
 ])('%s при 409 отклоняется ApiError', async (_name, call) => {
   respondError(409, 'conflict');

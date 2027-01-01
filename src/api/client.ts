@@ -19,6 +19,7 @@ export type ApiErrorCode =
   | 'not_found'
   | 'method_not_allowed'
   | 'conflict'
+  | 'goal_changed'
   | 'idempotency_conflict'
   | 'insufficient_funds'
   | 'too_many_requests'

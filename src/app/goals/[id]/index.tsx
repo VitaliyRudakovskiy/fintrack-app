@@ -8,9 +8,11 @@ import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useRetry } from '@/api/useRetry';
 import { QuickDeposit } from '@/components/goal/QuickDeposit';
 import { RECENT, RecentDeposits } from '@/components/goal/RecentDeposits';
+import { useArchiveGoal } from '@/components/goal/useArchiveGoal';
 import { isNotFound, useLeaveMissingGoal } from '@/components/goal/useLeaveMissingGoal';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ListRow } from '@/components/ui/ListRow';
 import { LoadError } from '@/components/ui/LoadError';
 import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
@@ -49,6 +51,7 @@ export default function GoalScreen() {
 
   const missing = goalId === null || isNotFound(error) || isNotFound(recent.error);
   useLeaveMissingGoal(missing);
+  const archive = useArchiveGoal(id);
   const failed = !missing && (isError || retrying);
 
   if (!data && failed) {
@@ -82,17 +85,30 @@ export default function GoalScreen() {
             <View style={styles.actions}>
               <RecentDeposits goalId={id} deposits={recent} />
               {data ? (
-                <ListRow
-                  icon="pencil-simple"
-                  title="Название и сумма"
-                  trailing="chevron"
-                  onPress={() => router.navigate(`/goals/${id}/edit`)}
-                />
+                <>
+                  <ListRow
+                    icon="pencil-simple"
+                    title="Название и сумма"
+                    trailing="chevron"
+                    onPress={() => router.navigate(`/goals/${id}/edit`)}
+                  />
+                  <ListRow
+                    icon="archive"
+                    title="Закрыть цель"
+                    trailing="chevron"
+                    onPress={archive.ask}
+                  />
+                </>
               ) : null}
             </View>
           )}
         </MoneyLayer>
       </LayerStack>
+      {/* Закрытую и удалённую спрашивать не о чем. */}
+      <ConfirmDialog
+        {...archive.dialog}
+        visible={archive.dialog.visible && !archived && !missing}
+      />
     </Screen>
   );
 }
