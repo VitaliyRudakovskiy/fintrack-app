@@ -1,15 +1,26 @@
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
-import type { FormInput } from './operationDraft';
-
 const TEXTS = {
-  expense: { title: 'Расход мог записаться', name: 'расход' },
-  income: { title: 'Доход мог записаться', name: 'доход' },
+  expense: {
+    title: 'Расход мог записаться',
+    check: 'Проверьте список, прежде чем вводить расход ещё раз.',
+    list: 'Открыть операции',
+  },
+  income: {
+    title: 'Доход мог записаться',
+    check: 'Проверьте список, прежде чем вводить доход ещё раз.',
+    list: 'Открыть операции',
+  },
+  deposit: {
+    title: 'Пополнение могло пройти',
+    check: 'Проверьте список пополнений, прежде чем повторять.',
+    list: 'Открыть пополнения',
+  },
 } as const;
 
 type UnknownResultDialogProps = {
   visible: boolean;
-  type: Extract<FormInput, { kind: 'transaction' }>['body']['type'];
+  type: keyof typeof TEXTS;
   onRepeat: () => void;
   onOpenList: () => void;
   /** Закрыть окно и остаться в форме. */
@@ -26,15 +37,15 @@ export function UnknownResultDialog({
   onDismiss,
   failed,
 }: UnknownResultDialogProps) {
-  const { title, name } = TEXTS[type];
+  const { title, check, list } = TEXTS[type];
   return (
     <ConfirmDialog
       visible={visible}
       title={title}
-      message={`Сервер не ответил, поэтому результат неизвестен. Проверьте список, прежде чем вводить ${name} ещё раз. Повтор не спишет деньги дважды.`}
+      message={`Сервер не ответил, поэтому результат неизвестен. ${check} Повтор не спишет деньги дважды.`}
       confirmLabel="Повторить"
       confirmVariant="primary"
-      cancelLabel="Открыть операции"
+      cancelLabel={list}
       onConfirm={onRepeat}
       onCancel={onOpenList}
       onDismiss={onDismiss}

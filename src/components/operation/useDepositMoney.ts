@@ -5,9 +5,13 @@ import { joinMoneyForms } from './joinMoneyForms';
 import { useMoneyForm } from './useMoneyForm';
 
 /** Отправка формы, которая пополняет и копилку, и цель. */
-export function useDepositMoney(recipient: Recipient, profileId: number | null) {
-  const savings = useMoneyForm('savingsDeposit', profileId);
-  const goal = useMoneyForm('goalDeposit', profileId);
+export function useDepositMoney(
+  recipient: Recipient,
+  profileId: number | null,
+  onUnsureClose?: () => void,
+) {
+  const savings = useMoneyForm('savingsDeposit', profileId, onUnsureClose);
+  const goal = useMoneyForm('goalDeposit', profileId, onUnsureClose);
   const form =
     recipient === 'savings' ? joinMoneyForms(savings, goal) : joinMoneyForms(goal, savings);
 

@@ -35,8 +35,10 @@ import { spacing } from '@/theme/layout';
 
 import { MoneyFormLayout } from './MoneyFormLayout';
 import { LOST_GOAL, NO_RESPONSE, refusedGoal } from './moneyFormState';
+import { UnknownResultDialog } from './UnknownResultDialog';
 import { useDepositMoney } from './useDepositMoney';
 import { useEntryLayout } from './useEntryLayout';
+import { useUnsureClose } from './useUnsureClose';
 
 const LAYER_HEIGHT = 60;
 const LAYER_SIDES = 18;
@@ -62,7 +64,10 @@ export function DepositForm(params: DepositParams) {
     queryKey: queryKeys.goals.list,
     queryFn: ({ signal }) => getGoals(signal),
   });
-  const form = useDepositMoney(recipient, me.data?.id ?? null);
+  const closing = useUnsureClose();
+  const form = useDepositMoney(recipient, me.data?.id ?? null, closing.onUnsureClose);
+  // Исход стал известен, пока окно открыто: спрашивать больше не о чем.
+  if (closing.asking && !form.unsure) closing.dismiss();
   const { retrying, retry } = useRetry(() =>
     Promise.all(
       [me, savings, goals].map(({ data, isError, refetch }) =>
@@ -113,6 +118,8 @@ export function DepositForm(params: DepositParams) {
     }
   };
 
+  const repeat = () => void settle(form.repeat());
+
   const cents = parseMoney(draft.amountText) ?? 0;
   const input = depositInput(draft);
   const goal = goals.data?.find(({ id }) => id === recipient);
@@ -131,7 +138,12 @@ export function DepositForm(params: DepositParams) {
       layout={layout}
       top={
         <View>
-          <ScreenHeader left="close" title="Пополнить" leftDisabled={form.closeBlocked} />
+          <ScreenHeader
+            left="close"
+            title="Пополнить"
+            leftDisabled={form.closeBlocked}
+            onLeftPress={form.unsure ? closing.ask : undefined}
+          />
           <View style={styles.amount}>
             <AmountText
               variant={compact ? 'amountHero' : 'amountInput'}
@@ -161,7 +173,7 @@ export function DepositForm(params: DepositParams) {
         form.canRepeat
           ? {
               title: 'Повторить',
-              onPress: () => void settle(form.repeat()),
+              onPress: repeat,
               loading: form.repeating,
             }
           : {
@@ -237,6 +249,17 @@ export function DepositForm(params: DepositParams) {
           />
         </View>
       </View>
+      <UnknownResultDialog
+        visible={closing.asking}
+        type="deposit"
+        onRepeat={() => {
+          closing.dismiss();
+          repeat();
+        }}
+        onOpenList={() => void closing.openList(() => form.leave(true))}
+        onDismiss={closing.dismiss}
+        failed={closing.failed}
+      />
     </MoneyFormLayout>
   );
 }

@@ -1,23 +1,27 @@
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { invalidateAfter } from '@/api/invalidate';
 import { useMoneyMutation, type MoneyState } from '@/api/useMoneyMutation';
 import { useSnackbar } from '@/components/ui/Snackbar';
-import type { ISODate } from '@/lib/dates';
 import { goBackOrHome } from '@/lib/navigation';
 import type { MoneyInput } from '@/lib/pendingOperation';
+import type { PendingOperation } from '@/lib/pendingOperationStorage';
 
 import { moneyBanner, type FormKind, type MoneyBanner } from './moneyFormState';
 import { useBlockClose } from './useBlockClose';
 
-/** Где проверить, записана ли операция. */
-const LISTS = {
-  transaction: '/operations',
-  savingsSpend: '/operations',
-  savingsDeposit: '/savings',
-  goalDeposit: '/savings',
-} as const satisfies Record<FormKind, string>;
+/** Где проверить, записана ли операция. history: пополнения копилки или цели, а не накопления. */
+function whereToCheck(kind: FormKind, operation: PendingOperation | null, history: boolean): Href {
+  if (kind === 'transaction' || kind === 'savingsSpend') {
+    const date = operation && 'date' in operation.body ? operation.body.date : null;
+    return date ? { pathname: '/operations', params: { reveal: date } } : '/operations';
+  }
+  if (!history || !operation) return '/savings';
+  return operation.kind === 'goalDeposit'
+    ? `/goals/${operation.goalId}/deposits`
+    : '/savings/deposits';
+}
 
 /** Отправка денежной формы: блокировка, полоса ошибки и закрытие после успеха. */
 export function useMoneyForm<K extends FormKind>(
@@ -36,7 +40,7 @@ export function useMoneyForm<K extends FormKind>(
   const [repeating, setRepeating] = useState(false);
   const [leaving, setLeaving] = useState(false);
   /** Операция забыта, дальше её список. */
-  const [left, setLeft] = useState<{ date?: ISODate } | null>(null);
+  const [left, setLeft] = useState<Href | null>(null);
   const [finished, setFinished] = useState(false);
   // Другая открытая форма сбросит общий done, а эта ещё может уезжать с прежним вводом.
   if (status === 'done' && !finished) setFinished(true);
@@ -59,10 +63,8 @@ export function useMoneyForm<K extends FormKind>(
 
   // Уйти можно только после того, как снята блокировка закрытия.
   useEffect(() => {
-    if (!left) return;
-    const list = LISTS[kind];
-    router.dismissTo(left.date ? { pathname: list, params: { reveal: left.date } } : list);
-  }, [left, kind]);
+    if (left) router.dismissTo(left);
+  }, [left]);
 
   const send = async (attempt: () => Promise<MoneyState>): Promise<MoneyState> => {
     setLastResult(undefined);
@@ -88,18 +90,18 @@ export function useMoneyForm<K extends FormKind>(
   };
 
   /** Забывает операцию и открывает список; false: не получилось, null: уже выполняется. */
-  const leave = async (): Promise<boolean | null> => {
+  const leave = async (history = false): Promise<boolean | null> => {
     // Второму вызову discard ответит false, хотя первый ещё удаляет запись.
     if (discarding.current) return null;
     discarding.current = true;
     // Состояние освободится раньше, чем экран уедет: прежний ввод отпирать нельзя.
     setLeaving(true);
-    const body = operation?.body;
+    const list = whereToCheck(kind, operation, history);
     const forgotten = await discard();
     if (forgotten) {
       // Операция могла записаться уже после прошлого обновления.
       void invalidateAfter(kind);
-      setLeft({ date: body && 'date' in body ? body.date : undefined });
+      setLeft(list);
     } else {
       discarding.current = false;
       setLeaving(false);

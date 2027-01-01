@@ -8,7 +8,6 @@ import { ApiError } from '@/api/client';
 import { currentSession } from '@/api/currentSession';
 import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
-import { useSession } from '@/api/session';
 import type { Transaction } from '@/api/transactions';
 import { useMe } from '@/api/useMe';
 import { useOrderedCategories } from '@/api/useOrderedCategories';
@@ -52,6 +51,7 @@ import { UnknownResultDialog } from './UnknownResultDialog';
 import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
 import { useEntryLayout } from './useEntryLayout';
 import { useOperationMoney } from './useOperationMoney';
+import { useUnsureClose } from './useUnsureClose';
 
 const TILES = { regular: 7, compact: 3, scroll: 3 } as const;
 const TILE_HEIGHT = 70;
@@ -90,22 +90,10 @@ export function OperationForm(params: OperationFormProps) {
     queryFn: ({ signal }) => getSavings(signal),
     enabled: fromSavings,
   });
-  const [closing, setClosing] = useState(false);
-  const [openFailed, setOpenFailed] = useState(false);
-  const askClose = () => {
-    setOpenFailed(false);
-    // «Назад» браузера доходит и сюда, поверх открытого окна: тогда оно закрывается.
-    setClosing(!closing);
-  };
-  const { status: sessionStatus } = useSession();
-  const form = useOperationMoney(
-    source,
-    me?.id ?? null,
-    // Сеанс закончился: вместо формы будет вход.
-    sessionStatus === 'signedIn' ? askClose : undefined,
-  );
+  const closing = useUnsureClose();
+  const form = useOperationMoney(source, me?.id ?? null, closing.onUnsureClose);
   // Исход стал известен, пока окно открыто: спрашивать больше не о чем.
-  if (closing && !form.unsure) setClosing(false);
+  if (closing.asking && !form.unsure) closing.dismiss();
   const reloadCategories = () => queryClient.refetchQueries({ queryKey: queryKeys.categories });
   const { retrying, retry } = useRetry(() =>
     Promise.all([
@@ -207,10 +195,6 @@ export function OperationForm(params: OperationFormProps) {
   };
 
   const repeat = () => void settle(form.repeat());
-  const openList = async () => {
-    setOpenFailed(false);
-    if ((await form.leave()) === false) setOpenFailed(true);
-  };
 
   // Ждём остаток, которого не хватило: по прежнему сервер отказал бы снова.
   const reloading = outdated && (savingsFetching || !savingsFailed);
@@ -247,14 +231,14 @@ export function OperationForm(params: OperationFormProps) {
               title="Из копилки"
               color="on-savings"
               leftDisabled={form.closeBlocked}
-              onLeftPress={form.unsure ? askClose : undefined}
+              onLeftPress={form.unsure ? closing.ask : undefined}
             />
           ) : (
             <ScreenHeader
               left="close"
               color="on-personal"
               leftDisabled={form.closeBlocked}
-              onLeftPress={form.unsure ? askClose : undefined}
+              onLeftPress={form.unsure ? closing.ask : undefined}
             >
               <View style={styles.types}>
                 <SegmentedControl
@@ -380,15 +364,15 @@ export function OperationForm(params: OperationFormProps) {
         </View>
       </View>
       <UnknownResultDialog
-        visible={closing}
+        visible={closing.asking}
         type={type}
         onRepeat={() => {
-          setClosing(false);
+          closing.dismiss();
           repeat();
         }}
-        onOpenList={() => void openList()}
-        onDismiss={() => setClosing(false)}
-        failed={openFailed}
+        onOpenList={() => void closing.openList(form.leave)}
+        onDismiss={closing.dismiss}
+        failed={closing.failed}
       />
       <SourceSheet
         value={source}
