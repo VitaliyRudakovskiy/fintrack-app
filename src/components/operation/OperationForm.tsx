@@ -11,6 +11,7 @@ import { BalanceChange } from '@/components/ui/BalanceChange';
 import { CategoryTile, TileGrid } from '@/components/ui/CategoryTile';
 import { Chip } from '@/components/ui/Chip';
 import { LoadError } from '@/components/ui/LoadError';
+import { NoteInput } from '@/components/ui/NoteInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -30,6 +31,7 @@ import {
   type DraftAction,
   type FormBody,
 } from './operationDraft';
+import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
 import { useMoneyForm } from './useMoneyForm';
 
 const TILES = 7;
@@ -65,6 +67,8 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
   const today = useToday();
   const [sheet, setSheet] = useState<'date' | null>(null);
   const closeSheet = () => setSheet(null);
+  const [noteFocused, setNoteFocused] = useState(false);
+  useBlurOnKeyboardHide(noteFocused);
   const [sent, setSent] = useState<FormBody | null>(null);
   const [restoredKey, setRestoredKey] = useState<string>();
 
@@ -88,12 +92,14 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
 
   const record = async () => {
     if (!category) return;
+    const note = draft.note.trim();
     const body: FormBody = {
       amount_cents: cents,
       type,
       category_id: category.id,
       // Не today: экран мог ещё не заметить полночь.
       date: draft.pickedDate ?? minskToday(new Date()),
+      ...(note ? { note } : null),
     };
     setSent(body);
     const { status } = await form.send({ body });
@@ -145,11 +151,15 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
         failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : undefined
       }
       banner={form.banner}
-      keypad={{
-        value: amountText,
-        onChange: (text) => change({ set: 'amount', text }),
-        disabled: form.locked || sheet !== null,
-      }}
+      keypad={
+        noteFocused
+          ? undefined
+          : {
+              value: amountText,
+              onChange: (text) => change({ set: 'amount', text }),
+              disabled: form.locked || sheet !== null,
+            }
+      }
       button={{
         title:
           cents === 0
@@ -197,6 +207,13 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
             label={formatDayShort(date, today)}
             disabled={form.locked}
             onPress={() => setSheet('date')}
+          />
+          <NoteInput
+            value={draft.note}
+            onChangeText={(note) => change({ set: 'note', note })}
+            onFocus={() => setNoteFocused(true)}
+            onBlur={() => setNoteFocused(false)}
+            disabled={form.locked}
           />
         </View>
       </View>

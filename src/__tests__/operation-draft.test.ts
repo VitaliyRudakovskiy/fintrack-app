@@ -10,6 +10,7 @@ const EXPENSE: Draft = {
   type: 'expense',
   amountText: '42,7',
   pickedDate: '2026-12-27',
+  note: ' Обед',
   categoryByType: { expense: 1, income: null },
 };
 
@@ -22,6 +23,7 @@ test.each([
     type,
     amountText: '',
     pickedDate: null,
+    note: '',
     categoryByType: { expense: null, income: null },
   });
 });
@@ -50,6 +52,7 @@ test('прежняя операция заменяет ввод вместе с 
     type: 'income',
     amountText: '2100,00',
     pickedDate: '2026-12-31',
+    note: '',
     categoryByType: { expense: 1, income: 7 },
   });
 });
@@ -75,6 +78,7 @@ test('своя операция узнаётся по всем полям', () =
     { type: 'income' as const },
     { category_id: 3 },
     { date: '2026-12-30' },
+    { note: 'Обед' },
   ]) {
     expect(isSameBody({ ...body, ...other }, body)).toBe(false);
   }
