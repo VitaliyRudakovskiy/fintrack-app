@@ -17,6 +17,7 @@ import { ListBulletsIcon } from 'phosphor-react-native/src/icons/ListBullets';
 import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
 import { MoonIcon } from 'phosphor-react-native/src/icons/Moon';
 import { NotePencilIcon } from 'phosphor-react-native/src/icons/NotePencil';
+import { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 import { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
@@ -41,6 +42,7 @@ export const interfaceIcons = {
   'arrow-right': ArrowRightIcon,
   'calendar-blank': CalendarBlankIcon,
   'note-pencil': NotePencilIcon,
+  'pencil-simple': PencilSimpleIcon,
   'squares-four': SquaresFourIcon,
   house: HouseIcon,
   'list-bullets': ListBulletsIcon,
