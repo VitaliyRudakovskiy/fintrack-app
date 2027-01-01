@@ -206,7 +206,7 @@ describe('незавершённая операция другого вида, �
     const container = await show();
     expect(isSavingsMode(container)).toBe(savingsMode);
     expect(button(container, 'Повторить')).toBeUndefined();
-    await tap(container, 'Открыть операции');
+    await tap(container, 'Открыть');
     await wait(0);
     expect(mockStored.size).toBe(0);
     expect(jest.mocked(router.dismissTo).mock.calls).toEqual([
@@ -230,7 +230,7 @@ describe('незавершённая операция другого вида, �
     expect(isSavingsMode(container)).toBe(savingsMode);
     expect(isDisabled(button(container, '1'))).toBe(true);
     expect(button(container, 'Повторить')).toBeUndefined();
-    expect(button(container, 'Открыть операции')).toBeDefined();
+    expect(button(container, 'Открыть')).toBeDefined();
   });
 
   test.each([

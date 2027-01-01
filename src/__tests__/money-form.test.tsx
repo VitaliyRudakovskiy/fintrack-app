@@ -82,7 +82,7 @@ test('операцию не удалось забыть: перехода нет
   expect(mockShow.mock.calls).toEqual([
     [{ message: 'Не получилось. Попробуйте ещё раз', tone: 'error' }],
   ]);
-  expect(form.banner?.actionLabel).toBe('Открыть накопления');
+  expect(form.banner?.actionLabel).toBe('Открыть');
 });
 
 test('второе нажатие, пока операция забывается: один discard, ложной ошибки нет', async () => {

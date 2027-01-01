@@ -56,16 +56,8 @@ test.each([
 });
 
 test.each([
-  [
-    'transaction',
-    'Операция, вероятно, уже записана. Проверьте список операций',
-    'Открыть операции',
-  ],
-  [
-    'savingsDeposit',
-    'Пополнение, вероятно, уже записано. Проверьте накопления',
-    'Открыть накопления',
-  ],
+  ['transaction', 'Вероятно, запись прошла. Проверьте операции', 'Открыть'],
+  ['savingsDeposit', 'Вероятно, запись прошла. Проверьте накопления', 'Открыть'],
 ] as const)('%s: ключ уже занят или записи больше нет, повтора нет', (kind, text, label) => {
   for (const error of [conflict, new NotSentError('gone' as NotSentReason)]) {
     expect(moneyBanner(kind, state('noResponse', error))).toEqual({
@@ -76,23 +68,15 @@ test.each([
 });
 
 test.each([
-  [
-    'transaction',
-    'Прошлую операцию повторить уже нельзя. Проверьте список операций',
-    'Открыть операции',
-  ],
-  [
-    'savingsDeposit',
-    'Прошлое пополнение повторить уже нельзя. Проверьте накопления',
-    'Открыть накопления',
-  ],
+  ['transaction', 'Повторить уже нельзя. Проверьте операции', 'Открыть'],
+  ['savingsDeposit', 'Повторить уже нельзя. Проверьте накопления', 'Открыть'],
 ] as const)('%s: запись устарела, повтора нет', (kind, text, label) => {
   expect(moneyBanner(kind, state('expired'))).toEqual({ text, action: { label, kind: 'leave' } });
 });
 
 test.each([
-  ['transaction', 'Сначала завершите пополнение копилки. Эта операция не отправлена.'],
-  ['savingsDeposit', 'Сначала завершите запись расхода. Это пополнение не отправлено.'],
+  ['transaction', 'Не отправлено. Сначала завершите пополнение'],
+  ['savingsDeposit', 'Не отправлено. Сначала завершите расход'],
 ] as const)('%s: не завершена операция другого вида', (kind, text) => {
   expect(moneyBanner(kind, IDLE, notSent('pending'))).toEqual({
     text,

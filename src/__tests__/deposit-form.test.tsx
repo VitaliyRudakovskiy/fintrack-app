@@ -184,13 +184,13 @@ test('операцию завершила другая вкладка: «Пов�
   mockStored.clear();
   await tap(container, 'Повторить');
   await wait(0);
-  expect(sees(container, 'Пополнение, вероятно, уже записано. Проверьте накопления')).toBe(true);
+  expect(sees(container, 'Вероятно, запись прошла. Проверьте накопления')).toBe(true);
   for (const label of ['1', DEPOSIT]) expect(isDisabled(button(container, label))).toBe(true);
   await tap(container, DEPOSIT);
   await wait(0);
   expect(sendMoney).toHaveBeenCalledTimes(1);
 
-  await tap(container, 'Открыть накопления');
+  await tap(container, 'Открыть');
   await wait(0);
   expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/savings']]);
   // Пока экран уезжает, прежняя сумма на месте, но записать её нельзя.
@@ -208,13 +208,11 @@ test('после перезапуска сумма и заметка прежн�
   expect(sendMoney.mock.calls).toEqual([[operation]]);
 });
 
-test('запись устарела: отправки нет, «Открыть накопления» её удаляет', async () => {
+test('запись устарела: отправки нет, «Открыть» её удаляет', async () => {
   store({ ...operation, createdAt: NOW.getTime() - 48 * 3_600_000 });
   const { container } = await show();
-  expect(sees(container, 'Прошлое пополнение повторить уже нельзя. Проверьте накопления')).toBe(
-    true,
-  );
-  await tap(container, 'Открыть накопления');
+  expect(sees(container, 'Повторить уже нельзя. Проверьте накопления')).toBe(true);
+  await tap(container, 'Открыть');
   await wait(0);
   expect(sendMoney).not.toHaveBeenCalled();
   expect(mockStored.size).toBe(0);
@@ -230,9 +228,7 @@ test('не завершён расход: пополнение не отправ
   const { container } = await filled();
   await tap(container, DEPOSIT);
   await wait(0);
-  expect(sees(container, 'Сначала завершите запись расхода. Это пополнение не отправлено.')).toBe(
-    true,
-  );
+  expect(sees(container, 'Не отправлено. Сначала завершите расход')).toBe(true);
   expect(sendMoney).not.toHaveBeenCalled();
   await tap(container, 'Открыть');
   expect(jest.mocked(router.replace).mock.calls).toEqual([['/operation/new']]);

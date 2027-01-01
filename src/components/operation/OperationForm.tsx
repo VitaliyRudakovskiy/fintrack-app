@@ -48,11 +48,13 @@ import { showRecorded } from './showRecorded';
 import { SourceSheet } from './SourceSheet';
 import { UnknownResultDialog } from './UnknownResultDialog';
 import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
+import { useEntryLayout } from './useEntryLayout';
 import { useOperationMoney } from './useOperationMoney';
 
-const TILES = 7;
+const TILES = { regular: 7, compact: 3, scroll: 3 } as const;
 const TILE_HEIGHT = 70;
 const GAP = 10;
+const COMPACT_GAP = 8;
 const TYPES = [
   { value: 'expense', label: 'Расход' },
   { value: 'income', label: 'Доход' },
@@ -110,6 +112,11 @@ export function OperationForm(params: OperationFormProps) {
       (savings && !savingsFailed) || !fromSavings ? null : refetchSavings(),
     ]),
   );
+
+  const layout = useEntryLayout();
+  const compact = layout.variant !== 'regular';
+  const rows = compact ? 1 : 2;
+  const tiles = TILES[layout.variant];
 
   const today = useToday();
   const [sheet, setSheet] = useState<'date' | 'category' | 'source' | null>(null);
@@ -218,6 +225,7 @@ export function OperationForm(params: OperationFormProps) {
 
   return (
     <MoneyFormLayout
+      layout={layout}
       topColor={source}
       top={
         <View style={[styles.top, { backgroundColor: colors[source] }]}>
@@ -249,7 +257,7 @@ export function OperationForm(params: OperationFormProps) {
           )}
           <View style={styles.amount}>
             <AmountText
-              variant="amountInput"
+              variant={compact ? 'amountHero' : 'amountInput'}
               color={`on-${source}`}
               align="center"
               text={amountText}
@@ -312,18 +320,18 @@ export function OperationForm(params: OperationFormProps) {
             }
       }
     >
-      <View style={styles.content}>
+      <View style={[styles.content, compact && styles.compact]}>
         {isPending ? (
-          <TileGrid>
-            {Array.from({ length: TILES + 1 }, (_, index) => (
+          <TileGrid rows={rows}>
+            {Array.from({ length: tiles + 1 }, (_, index) => (
               <Skeleton key={index} height={TILE_HEIGHT} radius={radius['r-button']} />
             ))}
           </TileGrid>
         ) : categories?.length === 0 && !form.locked ? (
           <NoCategories type={type} />
         ) : categories ? (
-          <TileGrid>
-            {visibleTiles(categories, categoryId, TILES).map(({ id, name, icon, color }) => (
+          <TileGrid rows={rows}>
+            {visibleTiles(categories, categoryId, tiles).map(({ id, name, icon, color }) => (
               <CategoryTile
                 key={id}
                 name={name}
@@ -412,6 +420,9 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: GAP,
+  },
+  compact: {
+    gap: COMPACT_GAP,
   },
   details: {
     flexDirection: 'row',

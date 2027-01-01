@@ -271,13 +271,13 @@ test('операцию завершила другая вкладка: «Пов�
   mockStored.clear();
   await tap(container, 'Повторить');
   await wait(0);
-  expect(sees(container, 'Операция, вероятно, уже записана. Проверьте список операций')).toBe(true);
+  expect(sees(container, 'Вероятно, запись прошла. Проверьте операции')).toBe(true);
   for (const label of ['1', RECORD]) expect(isDisabled(button(container, label))).toBe(true);
   await tap(container, RECORD);
   await wait(0);
   expect(sendMoney).toHaveBeenCalledTimes(1);
 
-  await tap(container, 'Открыть операции');
+  await tap(container, 'Открыть');
   await wait(0);
   expect(jest.mocked(router.dismissTo).mock.calls).toEqual([
     [{ pathname: '/operations', params: { reveal: '2027-01-01' } }],
@@ -300,14 +300,12 @@ test('после перезапуска форма заполнена прежн
   expect(sendMoney.mock.calls).toEqual([[operation]]);
 });
 
-test('запись устарела: отправки нет, «Открыть операции» её удаляет', async () => {
+test('запись устарела: отправки нет, «Открыть» её удаляет', async () => {
   store({ ...operation, createdAt: NOW.getTime() - 48 * 3_600_000 });
   const { container } = await show();
-  expect(sees(container, 'Прошлую операцию повторить уже нельзя. Проверьте список операций')).toBe(
-    true,
-  );
+  expect(sees(container, 'Повторить уже нельзя. Проверьте операции')).toBe(true);
   expect(isDisabled(button(container, RECORD))).toBe(true);
-  await tap(container, 'Открыть операции');
+  await tap(container, 'Открыть');
   await wait(0);
   expect(sendMoney).not.toHaveBeenCalled();
   expect(mockStored.size).toBe(0);
@@ -327,9 +325,7 @@ test('не завершено пополнение: расход не отпра
   const { container } = await filled();
   await tap(container, RECORD);
   await wait(0);
-  expect(sees(container, 'Сначала завершите пополнение копилки. Эта операция не отправлена.')).toBe(
-    true,
-  );
+  expect(sees(container, 'Не отправлено. Сначала завершите пополнение')).toBe(true);
   expect(sendMoney).not.toHaveBeenCalled();
   await tap(container, 'Открыть');
   expect(jest.mocked(router.replace).mock.calls).toEqual([['/deposit']]);
