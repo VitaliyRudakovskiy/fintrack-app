@@ -7,7 +7,7 @@ export const PAGE_SIZE = 100;
 const OVERLAP = 10;
 
 /** offset считается внутри даты to: операции с более новыми датами его не сдвигают. */
-export type PageParam = { to: ISODate; offset: number; anchorId: number } | null;
+type PageParam = { to: ISODate; offset: number; anchorId: number };
 
 export type DaySection = {
   date: ISODate;

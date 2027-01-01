@@ -19,6 +19,7 @@ export const queryKeys = {
   savingsDeposits: {
     all: ['savingsDeposits'],
     list: (page: PageParams) => ['savingsDeposits', page] as const,
+    pages: ['savingsDeposits', 'pages'],
   },
   goals: {
     all: ['goals'],
