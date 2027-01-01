@@ -1,8 +1,9 @@
 import { router, usePathname } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useMe } from '@/api/useMe';
 import { findPendingOperation } from '@/api/useMoneyMutation';
+import { onPageReturn } from '@/lib/pageReturn';
 import type { MoneyKind } from '@/lib/pendingOperation';
 
 /** Формы, которые сами показывают незавершённую операцию своего вида. */
@@ -18,7 +19,7 @@ const FORMS: readonly string[] = ['/operation/new', '/deposit'];
 const EDITING = /^\/(goals\/new|goals\/[^/]+\/edit|categories\/(?!presets$)[^/]+)$/;
 
 /**
- * После запуска и после входа открывает форму с операцией, исход которой неизвестен.
+ * После запуска, входа и возврата на страницу открывает форму с операцией, исход которой неизвестен.
  * Сам ничего не отправляет: форма восстановит запись, а повторит её человек.
  * С других форм ждёт ухода и читает хранилище заново: операцию могли уже завершить.
  */
@@ -32,6 +33,16 @@ export function PendingOperationGate() {
   useEffect(() => {
     latestPath.current = pathname;
   }, [pathname]);
+
+  const [returns, setReturns] = useState(0);
+  useEffect(
+    () =>
+      onPageReturn(() => {
+        checkedProfile.current = null;
+        setReturns((count) => count + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (profileId === undefined || editing || checkedProfile.current === profileId) return;
@@ -48,7 +59,7 @@ export function PendingOperationGate() {
     return () => {
       active = false;
     };
-  }, [profileId, editing, moneyForm]);
+  }, [profileId, editing, moneyForm, returns]);
 
   return null;
 }

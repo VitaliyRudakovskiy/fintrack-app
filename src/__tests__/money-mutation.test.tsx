@@ -24,6 +24,13 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(),
   deleteItemAsync: jest.fn(),
 }));
+const mockReturned = new Set<() => void>();
+jest.mock('@/lib/pageReturn', () => ({
+  onPageReturn: (listener: () => void) => {
+    mockReturned.add(listener);
+    return () => mockReturned.delete(listener);
+  },
+}));
 jest.mock('@/api/invalidate', () => ({ invalidateAfter: jest.fn() }));
 
 // Типов Node в проекте нет, поэтому нужная функция описана здесь.
@@ -1300,4 +1307,47 @@ describe('AC16. утечки', () => {
       expect(readFileSync(path, 'utf8')).not.toMatch(/console\.|Math\.random/);
     },
   );
+});
+
+describe('браузер вернул прежнюю страницу', () => {
+  const comeBack = async () => {
+    await act(async () => {
+      for (const listener of [...mockReturned]) listener();
+    });
+    await flush();
+  };
+
+  test('операцию записала другая страница: форма её показывает и повторяет тем же ключом', async () => {
+    const view = await show('savingsDeposit');
+    put(deposit);
+    await comeBack();
+    expect(view.now).toMatchObject({ status: 'noResponse', operation: deposit });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await run(() => view.now.retry());
+    expect(sent(0).key).toBe(deposit.key);
+  });
+
+  test('операцию завершила другая страница: повтора нет', async () => {
+    put(deposit);
+    const view = await show('savingsDeposit');
+    entries.delete(KEY);
+    await comeBack();
+    expect(view.now.error).toMatchObject({ reason: 'gone' });
+    await run(() => view.now.retry());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('итог законченной операции не стирается', async () => {
+    const view = await show('savingsDeposit');
+    await run(() => view.now.submit(DEPOSIT));
+    await comeBack();
+    expect(view.now.status).toBe('done');
+  });
+
+  test('закрытая форма больше не слушает', async () => {
+    const view = await show('savingsDeposit');
+    expect(mockReturned.size).toBe(1);
+    await view.unmount();
+    expect(mockReturned.size).toBe(0);
+  });
 });

@@ -20,6 +20,13 @@ jest.mock('@/lib/storage', () => ({
   setItem: async (key: string, value: string) => Boolean(mockStored.set(key, value)),
   removeItem: async (key: string) => mockStored.delete(key) || true,
 }));
+let mockReturn: () => void;
+jest.mock('@/lib/pageReturn', () => ({
+  onPageReturn: (listener: () => void) => {
+    mockReturn = listener;
+    return () => {};
+  },
+}));
 jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
 jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
 jest.mock('@/api/money', () => ({ sendMoneyOperation: jest.fn() }));
@@ -212,4 +219,38 @@ test('вышли, пока читалось хранилище: экран не 
   await act(async () => reading.resolve({ ok: true, value: JSON.stringify(expense) }));
   await wait(0);
   expect(opened()).toEqual([]);
+});
+
+describe('браузер вернул прежнюю страницу', () => {
+  const comeBack = async () => {
+    await act(async () => mockReturn());
+    await wait(0);
+  };
+
+  test('операцию записала другая страница: форма открывается', async () => {
+    await renderScreen(<PendingOperationGate />);
+    put(expense);
+    await wait(60_000);
+    expect(opened()).toEqual([]);
+    await comeBack();
+    expect(opened()).toEqual(FORM);
+  });
+
+  test('записи нет: ничего', async () => {
+    await renderScreen(<PendingOperationGate />);
+    await comeBack();
+    expect(opened()).toEqual([]);
+  });
+
+  test('открыта форма без черновика: ждёт ухода', async () => {
+    mockPath = '/goals/new';
+    const { rerender } = await renderScreen(<PendingOperationGate />);
+    put(expense);
+    await comeBack();
+    expect(opened()).toEqual([]);
+    mockPath = '/savings';
+    await rerender(<PendingOperationGate />);
+    await wait(0);
+    expect(opened()).toEqual(FORM);
+  });
 });

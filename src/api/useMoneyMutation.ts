@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
+import { onPageReturn } from '@/lib/pageReturn';
 import {
   isExpired,
   savePendingOperation,
@@ -396,6 +397,10 @@ export function useMoneyMutation<K extends MoneyKind>(
   useEffect(() => {
     latestProfileId.current = profileId;
     onShown(slot);
+    // Операцию могла записать или завершить другая страница приложения.
+    return onPageReturn(() => {
+      if (!isFinal(slot.state)) onShown(slot);
+    });
   }, [slot, profileId]);
 
   // Второе условие: экран уже закрыт, а новый открыт от имени другого профиля.
