@@ -17,6 +17,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { visibleTiles } from '@/lib/categoryOrder';
+import { useCreatedCategory } from '@/lib/createdCategory';
 import { formatDayShort, today as minskToday } from '@/lib/dates';
 import { parseMoney } from '@/lib/money';
 import { useToday } from '@/lib/useToday';
@@ -25,6 +26,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { DateSheet } from './DateSheet';
 import { MoneyFormLayout } from './MoneyFormLayout';
+import { NoCategories } from './NoCategories';
 import {
   draftReducer,
   initialDraft,
@@ -84,6 +86,11 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
     dispatch(action);
     form.clearRefusal();
   };
+
+  useCreatedCategory((created) => {
+    // Тип на том экране могли сменить, а эту операцию человек начал с другим.
+    if (created.type === type) change({ set: 'category', type, id: created.id });
+  });
 
   const cents = parseMoney(amountText) ?? 0;
   const categoryId = draft.categoryByType[type];
@@ -163,10 +170,10 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
       }
       button={{
         title:
-          cents === 0
-            ? 'Введите сумму'
-            : category || form.locked
-              ? RECORD[type]
+          categories?.length === 0 || (cents > 0 && (category || form.locked))
+            ? RECORD[type]
+            : cents === 0
+              ? 'Введите сумму'
               : 'Выберите категорию',
         onPress: () => void record(),
         loading: form.sending,
@@ -180,6 +187,8 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
               <Skeleton key={index} height={TILE_HEIGHT} radius={radius['r-button']} />
             ))}
           </TileGrid>
+        ) : categories?.length === 0 && !form.locked ? (
+          <NoCategories type={type} />
         ) : categories ? (
           <TileGrid>
             {visibleTiles(categories, categoryId, TILES).map(({ id, name, icon, color }) => (
