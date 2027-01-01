@@ -23,6 +23,7 @@ import { SignOutIcon } from 'phosphor-react-native/src/icons/SignOut';
 import { SquaresFourIcon } from 'phosphor-react-native/src/icons/SquaresFour';
 import { TagIcon } from 'phosphor-react-native/src/icons/Tag';
 import { UserIcon } from 'phosphor-react-native/src/icons/User';
+import { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';
 import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 import { WifiSlashIcon } from 'phosphor-react-native/src/icons/WifiSlash';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
@@ -50,6 +51,7 @@ export const interfaceIcons = {
   'chart-bar': ChartBarIcon,
   tag: TagIcon,
   circle: CircleIcon,
+  wallet: WalletIcon,
   'warning-circle': WarningCircleIcon,
   'wifi-slash': WifiSlashIcon,
   user: UserIcon,
