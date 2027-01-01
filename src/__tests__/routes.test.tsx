@@ -65,7 +65,7 @@ const context = requireContextWithOverrides('src/app', {
 
 /** Заголовки «Главной» и «Накоплений». */
 const HOME = ['Мой баланс, BYN', 'Последние операции'];
-const SAVINGS = ['Общая копилка, BYN'];
+const SAVINGS = ['Общая копилка, BYN', 'Цели'];
 const MENU = ['Главная', 'Операции', 'Накопления', 'Отчёт'];
 const SLIDE_UP = 'slide_from_bottom';
 const SLIDE_SIDE = 'slide_from_right';

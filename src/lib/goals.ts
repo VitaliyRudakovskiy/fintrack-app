@@ -1,6 +1,16 @@
+import type { Goal } from '@/api/goals';
+
 import { formatMoney } from './money';
 
 const NBSP = '\u00A0';
+
+export const activeGoals = <T extends Pick<Goal, 'status'>>(goals: readonly T[]): T[] =>
+  goals.filter(({ status }) => status === 'active');
+
+/** Какая часть суммы накоплена, от 0 до 1: больше цели полоса не растёт. */
+export function goalProgress(currentCents: number, targetCents: number): number {
+  return Math.min(1, Math.max(0, currentCents / targetCents));
+}
 
 /** Подпись под накопленной суммой: сколько нужно и сколько осталось. */
 export function goalCaption(currentCents: number, targetCents: number | null): string {

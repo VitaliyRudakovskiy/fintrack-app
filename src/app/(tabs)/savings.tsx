@@ -2,10 +2,11 @@ import { queryKeys } from '@/api/keys';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useSlowFirstLoad } from '@/api/slowRequests';
 import { TabScreen } from '@/components/navigation/TabScreen';
+import { GoalsLayer } from '@/components/goal/GoalsLayer';
 import { SavingsLayer } from '@/components/savings/SavingsLayer';
-import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
+import { LayerStack } from '@/components/ui/MoneyLayer';
 
-const KEYS = [queryKeys.savings, queryKeys.savingsDeposits.all];
+const KEYS = [queryKeys.savings, queryKeys.savingsDeposits.all, queryKeys.goals.all];
 
 export default function SavingsScreen() {
   useRefreshOnFocus(KEYS);
@@ -22,7 +23,7 @@ export default function SavingsScreen() {
     >
       <LayerStack fill>
         <SavingsLayer />
-        <MoneyLayer tone="goal" />
+        <GoalsLayer />
       </LayerStack>
     </TabScreen>
   );

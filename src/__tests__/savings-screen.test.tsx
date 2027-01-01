@@ -21,6 +21,7 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
+jest.mock('@/api/goals', () => ({ getGoals: async () => [] }));
 jest.mock('@/api/savings', () => ({ getSavings: jest.fn(), getSavingsDeposits: jest.fn() }));
 
 const loadSavings = jest.mocked(getSavings);

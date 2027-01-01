@@ -1,3 +1,4 @@
+import { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
 import { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
 import { BackspaceIcon } from 'phosphor-react-native/src/icons/Backspace';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
@@ -58,4 +59,5 @@ export const interfaceIcons = {
   'magnifying-glass': MagnifyingGlassIcon,
   moon: MoonIcon,
   'sign-out': SignOutIcon,
+  archive: ArchiveIcon,
 } as const;
