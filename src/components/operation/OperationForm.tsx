@@ -3,6 +3,7 @@ import { useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Category } from '@/api/categories';
+import { ApiError } from '@/api/client';
 import { currentSession } from '@/api/currentSession';
 import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
@@ -25,7 +26,7 @@ import { useSnackbar } from '@/components/ui/Snackbar';
 import { visibleTiles } from '@/lib/categoryOrder';
 import { useCreatedCategory } from '@/lib/createdCategory';
 import { formatDayShort, today as minskToday } from '@/lib/dates';
-import { parseMoney } from '@/lib/money';
+import { formatMoney, parseMoney, toAmountText } from '@/lib/money';
 import { useToday } from '@/lib/useToday';
 import { radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -41,6 +42,7 @@ import {
   type DraftAction,
   type FormInput,
 } from './operationDraft';
+import { shortageCents } from './shortage';
 import { showRecorded } from './showRecorded';
 import { SourceSheet } from './SourceSheet';
 import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
@@ -73,7 +75,9 @@ export function OperationForm(params: OperationFormProps) {
   const { categories, isPending, isError: categoriesFailed } = useOrderedCategories(type);
   const {
     data: savings,
+    dataUpdatedAt: savingsUpdatedAt,
     isError: savingsFailed,
+    isFetching: savingsFetching,
     refetch: refetchSavings,
   } = useQuery({
     queryKey: queryKeys.savings,
@@ -86,7 +90,7 @@ export function OperationForm(params: OperationFormProps) {
     Promise.all([
       me ? null : refetchMe(),
       categories ? null : reloadCategories(),
-      savings || !fromSavings ? null : refetchSavings(),
+      (savings && !savingsFailed) || !fromSavings ? null : refetchSavings(),
     ]),
   );
 
@@ -97,6 +101,9 @@ export function OperationForm(params: OperationFormProps) {
   useBlurOnKeyboardHide(noteFocused);
   const [sent, setSent] = useState<FormInput | null>(null);
   const [shownKey, setShownKey] = useState<string>();
+
+  /** Возраст остатка, при котором сервер ответил, что денег в копилке не хватает. */
+  const [refusedAt, setRefusedAt] = useState<number | null>(null);
 
   const { operation } = form;
   if (operation && operation.key !== shownKey) {
@@ -125,18 +132,26 @@ export function OperationForm(params: OperationFormProps) {
   // Категорию могли удалить, пока форма открыта.
   const category = categories?.find(({ id }) => id === categoryId);
   const balance = fromSavings ? savings?.balance_cents : me?.balance_cents;
+  // Пока операция не завершена, остаток уже может её включать.
+  const shortage = form.locked ? null : shortageCents(source, cents, savings?.balance_cents);
+  const outdated = fromSavings && refusedAt !== null && savingsUpdatedAt <= refusedAt;
   const failed =
     retrying ||
     (meFailed && !me) ||
     (categoriesFailed && !categories) ||
     // Без суммы копилки записать можно, поэтому полоса самой операции важнее.
-    (fromSavings && savingsFailed && !savings && !form.banner);
+    (fromSavings && savingsFailed && shortage === null && (outdated || (!savings && !form.banner)));
 
   // По ответу, а не по состоянию экрана: к этому времени его могли закрыть.
   const settle = async (attempt: Promise<MoneyState | null>) => {
     const session = currentSession();
     const result = await attempt;
-    if (result?.status === 'failed') void reloadCategories();
+    if (result?.status === 'failed') {
+      void reloadCategories();
+      const { error } = result;
+      const empty = error instanceof ApiError && error.code === 'insufficient_funds';
+      setRefusedAt(empty ? savingsUpdatedAt : null);
+    }
     if (result?.status !== 'done') return;
     const transaction = result.data as Transaction;
     const all = queryClient.getQueryData<Category[]>(queryKeys.categories);
@@ -159,6 +174,19 @@ export function OperationForm(params: OperationFormProps) {
       : { kind: 'transaction', body: { ...body, type } };
     setSent(input);
     void settle(form.send(input));
+  };
+
+  // Ждём остаток, которого не хватило: по прежнему сервер отказал бы снова.
+  const reloading = outdated && (savingsFetching || !savingsFailed);
+  const shortageBanner = (missing: number) => {
+    const rest = cents - missing;
+    return {
+      message: `Не хватает ${formatMoney(missing)}`,
+      ...(rest > 0 && {
+        actionLabel: `Взять ${formatMoney(rest)}`,
+        onAction: () => change({ set: 'amount', text: toAmountText(rest) }),
+      }),
+    };
   };
 
   // У дохода источник один.
@@ -203,7 +231,7 @@ export function OperationForm(params: OperationFormProps) {
               label={fromSavings ? 'Общая копилка' : 'Мой баланс'}
               fromCents={balance}
               toCents={
-                balance !== undefined && form.showsNext
+                balance !== undefined && form.showsNext && shortage === null
                   ? balance + (type === 'income' ? cents : -cents)
                   : undefined
               }
@@ -216,7 +244,14 @@ export function OperationForm(params: OperationFormProps) {
       error={
         failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : undefined
       }
-      banner={form.canRepeat ? { icon: 'wifi-slash', message: NO_RESPONSE } : form.banner}
+      banner={
+        form.canRepeat
+          ? { icon: 'wifi-slash', message: NO_RESPONSE }
+          : // Отказ без действия: нехватка объясняет его точнее.
+            shortage !== null && !form.banner?.onAction
+            ? shortageBanner(shortage)
+            : form.banner
+      }
       keypad={
         noteFocused
           ? undefined
@@ -242,7 +277,9 @@ export function OperationForm(params: OperationFormProps) {
                     : 'Выберите категорию',
               onPress: record,
               loading: form.sending,
-              disabled: !form.sending && (form.locked || cents === 0 || !category || !me),
+              disabled:
+                !form.sending &&
+                (form.locked || cents === 0 || !category || !me || shortage !== null || reloading),
             }
       }
     >

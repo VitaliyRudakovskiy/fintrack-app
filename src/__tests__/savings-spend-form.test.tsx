@@ -139,15 +139,15 @@ test('двойное нажатие: один запрос', async () => {
   expect(router.back).toHaveBeenCalledTimes(1);
 });
 
-test('копилки не хватает: общий отказ, ввод на месте', async () => {
-  sendMoney.mockRejectedValueOnce(new ApiError(409, 'insufficient_funds'));
+test('отказ сервера: общий текст, ввод на месте', async () => {
+  sendMoney.mockRejectedValueOnce(new ApiError(400, 'invalid_input'));
   const container = await show();
-  await tap(container, '9', '9', '9', '9', 'Ремонт');
+  await tap(container, '4', '9', '9', '9', 'Ремонт');
   expect(isDisabled(button(container, RECORD))).toBe(false);
   await tap(container, RECORD);
   await wait(0);
   expect(sees(container, 'Не удалось записать. Проверьте данные')).toBe(true);
-  expect(sees(container, '9\u00A0999')).toBe(true);
+  expect(sees(container, '4\u00A0999')).toBe(true);
   expect(isSavingsMode(container)).toBe(true);
   expect(router.back).not.toHaveBeenCalled();
 });
