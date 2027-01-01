@@ -9,7 +9,7 @@ const MAX_KOPECK_DIGITS = 2;
 
 const AMOUNT = new RegExp(`^(\\d{0,${MAX_RUBLE_DIGITS}})(?:,(\\d{0,${MAX_KOPECK_DIGITS}}))?$`);
 
-type WordForms = readonly [one: string, few: string, many: string];
+export type WordForms = readonly [one: string, few: string, many: string];
 
 const RUBLES: WordForms = ['рубль', 'рубля', 'рублей'];
 const KOPECKS: WordForms = ['копейка', 'копейки', 'копеек'];
@@ -56,7 +56,8 @@ export function parseMoney(text: string): number | null {
   return Number(rubles) * 100 + Number(kopecks.padEnd(MAX_KOPECK_DIGITS, '0'));
 }
 
-function withWord(count: number, [one, few, many]: WordForms): string {
+/** «3 цели», «21 рубль» */
+export function withWord(count: number, [one, few, many]: WordForms): string {
   const lastTwo = count % 100;
   const last = count % 10;
   if (lastTwo >= 11 && lastTwo <= 14) return `${count} ${many}`;

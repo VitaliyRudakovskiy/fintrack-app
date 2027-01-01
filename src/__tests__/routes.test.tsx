@@ -5,6 +5,7 @@ import { requireContextWithOverrides } from 'expo-router/build/testing-library/c
 import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
+import { queryClient } from '@/api/queryClient';
 import { useSession } from '@/api/session';
 import ClosedGoalsScreen from '@/app/goals/closed';
 import { getItem } from '@/lib/storage';
@@ -14,6 +15,11 @@ jest.mock('@/lib/storage', () => ({
   getItem: jest.fn(),
   setItem: async () => true,
   removeItem: async () => true,
+}));
+// Данные здесь не нужны: экраны остаются в загрузке.
+jest.mock('@/api/client', () => ({
+  ...jest.requireActual('@/api/client'),
+  request: () => new Promise(() => {}),
 }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 
@@ -27,6 +33,8 @@ function ClosedGoals() {
 
 const context = requireContextWithOverrides('src/app', { 'goals/closed': ClosedGoals });
 
+/** Заголовок «Главной». */
+const HOME = 'Мой баланс, BYN';
 const SLIDE_UP = 'slide_from_bottom';
 const SLIDE_SIDE = 'slide_from_right';
 
@@ -45,6 +53,7 @@ async function open(location: string) {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  queryClient.clear();
 });
 
 const hidden = (node: TestInstance | null): boolean =>
@@ -67,14 +76,14 @@ const nested = () =>
   root.container.queryAll((node) => [SLIDE_UP, SLIDE_SIDE].includes(node.props.stackAnimation));
 
 test.each([
-  ['/', 'Главная'],
-  ['/operations', 'Операции'],
-  ['/savings', 'Накопления'],
-  ['/report', 'Отчёт'],
-])('раздел %s: свой заголовок и пункт меню', async (path, name) => {
+  ['/', 'Главная', HOME],
+  ['/operations', 'Операции', 'Операции'],
+  ['/savings', 'Накопления', 'Накопления'],
+  ['/report', 'Отчёт', 'Отчёт'],
+])('раздел %s: пункт меню «%s» и заголовок «%s»', async (path, tab, heading) => {
   await open(path);
-  expect(title()).toEqual([name]);
-  expect(activeTab()).toEqual([name]);
+  expect(title()).toEqual([heading]);
+  expect(activeTab()).toEqual([tab]);
 });
 
 test.each([
@@ -101,12 +110,12 @@ test.each([
   expect(router.canGoBack()).toBe(true);
 
   await press(find('button', animation === SLIDE_UP ? 'Закрыть' : 'Назад'));
-  expect(title()).toEqual(['Главная']);
+  expect(title()).toEqual([HOME]);
 });
 
 test.each(['/abc', '/goals/1/abc'])('неизвестный %s ведёт на «Главную»', async (path) => {
   await open(path);
-  expect(title()).toEqual(['Главная']);
+  expect(title()).toEqual([HOME]);
   expect(activeTab()).toEqual(['Главная']);
 });
 
@@ -118,7 +127,7 @@ test('«Назад» идёт по разделам в порядке посещ
   await goBack();
   expect(title()).toEqual(['Операции']);
   await goBack();
-  expect(title()).toEqual(['Главная']);
+  expect(title()).toEqual([HOME]);
 });
 
 test('«+» открывает запись поверх раздела, двойное нажатие второго экрана не даёт', async () => {
@@ -161,6 +170,6 @@ describe('вход', () => {
 
   test('с сеансом вход недоступен', async () => {
     await open('/login');
-    expect(title()).toEqual(['Главная']);
+    expect(title()).toEqual([HOME]);
   });
 });
