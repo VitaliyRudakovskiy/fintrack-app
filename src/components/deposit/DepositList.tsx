@@ -26,12 +26,20 @@ type DepositListProps = {
   header: ReactNode;
   /** Чьи это пополнения: без этих данных список не показать. */
   owner?: Pick<UseQueryResult, 'data' | 'isError' | 'refetch'>;
+  /** Экран уже закрывается сам, сообщать об ошибке незачем. */
+  hideError?: boolean;
   /** Данные экрана, которые нужно обновлять вместе с профилями. */
   refreshed: readonly QueryKey[];
 };
 
 /** История пополнений с подгрузкой. */
-export function DepositList({ list, header, owner, refreshed }: DepositListProps) {
+export function DepositList({
+  list,
+  header,
+  owner,
+  hideError = false,
+  refreshed,
+}: DepositListProps) {
   const today = useToday();
   const me = useMe();
   const profiles = useQuery({
@@ -57,7 +65,8 @@ export function DepositList({ list, header, owner, refreshed }: DepositListProps
       ? { items, me: me.data, profiles: profiles.data }
       : null;
   const failed =
-    main.retrying || list.isError || list.refreshFailed || needed.some(({ isError }) => isError);
+    !hideError &&
+    (main.retrying || list.isError || list.refreshFailed || needed.some(({ isError }) => isError));
 
   return (
     <FlatList

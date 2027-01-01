@@ -29,5 +29,6 @@ export const queryKeys = {
   goalDeposits: {
     all: ['goalDeposits'],
     byGoal: (id: number, page: PageParams) => ['goalDeposits', id, page] as const,
+    pages: (id: number) => ['goalDeposits', id, 'pages'] as const,
   },
 } as const;

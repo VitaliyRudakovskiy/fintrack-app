@@ -11,9 +11,8 @@ const CAPTION = { width: 190, height: 20 };
 
 type DepositsLayerProps = {
   tone: 'savings' | 'goal';
-  /** undefined: ещё загружается. */
-  name: string | undefined;
-  /** undefined: ещё загружается; null: строки нет. */
+  /** undefined: ещё загружается; null: не загрузилось, строки нет. */
+  name: string | null | undefined;
   caption: string | null | undefined;
 };
 
@@ -27,7 +26,7 @@ export function DepositsLayer({ tone, name, caption }: DepositsLayerProps) {
         <View style={styles.texts}>
           {name === undefined ? (
             <Skeleton {...NAME} tone={tone} />
-          ) : (
+          ) : name === null ? null : (
             <AppText variant="title" color={text}>
               {name}
             </AppText>

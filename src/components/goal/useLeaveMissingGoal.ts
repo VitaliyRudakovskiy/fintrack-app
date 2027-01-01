@@ -2,8 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
+import { ApiError } from '@/api/client';
 import { queryKeys } from '@/api/keys';
 import { useSnackbar } from '@/components/ui/Snackbar';
+
+export const isNotFound = (error: Error | null) =>
+  error instanceof ApiError && error.status === 404;
 
 /** Цели нет: один раз сообщает об этом и возвращает к накоплениям. */
 export function useLeaveMissingGoal(missing: boolean): void {
