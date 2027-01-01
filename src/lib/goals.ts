@@ -7,6 +7,20 @@ const NBSP = '\u00A0';
 export const activeGoals = <T extends Pick<Goal, 'status'>>(goals: readonly T[]): T[] =>
   goals.filter(({ status }) => status === 'active');
 
+/** Закрытые последними сверху. */
+export function closedGoals<T extends Pick<Goal, 'id' | 'status' | 'archived_at'>>(
+  goals: readonly T[],
+): T[] {
+  // Доли секунды бывают не всегда: с «Z» на конце строки сравнились бы неверно.
+  const time = ({ archived_at }: T) => (archived_at ?? '').replace('Z', '');
+  return goals
+    .filter(({ status }) => status === 'archived')
+    .sort((a, b) => {
+      const [first, second] = [time(a), time(b)];
+      return first === second ? b.id - a.id : first < second ? 1 : -1;
+    });
+}
+
 /** null: такого номера цели не бывает. */
 export function parseGoalId(text: string): number | null {
   const id = /^[1-9]\d*$/.test(text) ? Number(text) : NaN;

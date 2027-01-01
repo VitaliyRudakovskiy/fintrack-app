@@ -15,22 +15,26 @@ const BAR_HEIGHT = 4;
 
 type GoalRowProps = {
   goal: Goal;
+  /** Когда закрыли, например «14 ноября»: строка показывает итог вместо накопленного. */
+  closedOn?: string;
   /** Линия отделяет строку от следующей. */
   last: boolean;
   onPress: () => void;
 };
 
-/** Активная цель на слое goal. Боковые поля задаёт родитель. */
-export function GoalRow({ goal, last, onPress }: GoalRowProps) {
+/** Цель на слое goal. Боковые поля задаёт родитель. */
+export function GoalRow({ goal, closedOn, last, onPress }: GoalRowProps) {
   const { colors } = useTheme();
-  const { name, current_cents: current, target_cents: target } = goal;
-  const caption = target === null ? 'Без суммы' : `из ${formatMoney(target)}`;
-  const spokenCaption = target === null ? caption : `из ${spokenMoney(target)}`;
+  const { name, target_cents: target } = goal;
+  const closed = closedOn !== undefined;
+  const cents = closed ? (goal.archived_amount_cents ?? 0) : goal.current_cents;
+  const captionWith = (money: (value: number) => string) =>
+    closed ? `Закрыта ${closedOn}` : target === null ? 'Без суммы' : `из ${money(target)}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      aria-label={`${name}, ${spokenMoney(current)}, ${spokenCaption}`}
+      aria-label={`${name}, ${spokenMoney(cents)}, ${captionWith(spokenMoney)}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.row,
@@ -44,24 +48,24 @@ export function GoalRow({ goal, last, onPress }: GoalRowProps) {
             {name}
           </AppText>
           <AppText variant="caption" color="on-goal-2" numberOfLines={1}>
-            {caption}
+            {captionWith(formatMoney)}
           </AppText>
         </View>
         <View style={styles.amount}>
           <AppText variant="amountSmall" color="on-goal" align="right" numberOfLines={1}>
-            {formatMoney(current)}
+            {formatMoney(cents)}
           </AppText>
         </View>
         <Icon name="caret-right" size={CARET} color="on-goal-2" />
       </View>
-      {target === null ? null : (
+      {closed || target === null ? null : (
         <View testID="goal-track" style={[styles.bar, { backgroundColor: colors['goal-tint'] }]}>
           <View
             testID="goal-progress"
             style={[
               styles.bar,
               {
-                width: `${goalProgress(current, target) * 100}%`,
+                width: `${goalProgress(cents, target) * 100}%`,
                 backgroundColor: colors['on-goal'],
               },
             ]}
