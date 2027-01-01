@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Deposit } from '@/api/deposits';
 import { queryKeys } from '@/api/keys';
 import { getSavingsDeposits } from '@/api/savings';
 import { useRetry } from '@/api/useRetry';
@@ -10,7 +9,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Icon } from '@/components/ui/Icon';
 import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { formatDayMonth, formatFullDate, monthOf, toMinskDate, type ISODate } from '@/lib/dates';
+import { formatDay, toMinskDate } from '@/lib/dates';
 import { formatMoney, spokenMoney } from '@/lib/money';
 import { useToday } from '@/lib/useToday';
 import { opacity, radius, spacing } from '@/theme/layout';
@@ -26,11 +25,6 @@ const VALUE = { width: 130, height: 17 };
 /** Уже этого названия нет: значение уходит на вторую строку. */
 const TITLE_MIN = 64;
 
-function depositDate({ created_at }: Deposit, today: ISODate): string {
-  const date = toMinskDate(created_at);
-  return monthOf(date).year === monthOf(today).year ? formatDayMonth(date) : formatFullDate(date);
-}
-
 /** Строка с последним пополнением копилки, ведёт к истории. */
 export function DepositsLink() {
   const { colors } = useTheme();
@@ -43,7 +37,7 @@ export function DepositsLink() {
   const failed = isError || retrying;
 
   const last = data?.[0];
-  const date = last && depositDate(last, today);
+  const date = last && formatDay(toMinskDate(last.created_at), today, { capitalize: true });
 
   return (
     <>

@@ -31,7 +31,8 @@ jest.mock('@/lib/storage', () => ({
   setItem: async (key: string, value: string) => Boolean(mockStored.set(key, value)),
   removeItem: async (key: string) => mockStored.delete(key) || true,
 }));
-jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: jest.fn() }) }));
+const mockShow = jest.fn();
+jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: mockShow }) }));
 jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
 jest.mock('@/api/auth', () => ({ getMe: async () => ({ id: 1, balance_cents: 124180 }) }));
 jest.mock('@/api/savings', () => ({ getSavings: jest.fn(async () => ({ balance_cents: 1 })) }));
@@ -50,6 +51,7 @@ beforeEach(() => {
   mockStored.clear();
   mockKeys = 0;
   jest.mocked(router.back).mockClear();
+  mockShow.mockClear();
   sendMoney.mockReset().mockResolvedValue({ id: 5, amount_cents: 500 });
 });
 
@@ -71,9 +73,9 @@ const note = (container: TestInstance) =>
 const NO_RESPONSE = 'Нет ответа. Повтор не спишет деньги дважды.';
 
 describe.each([
-  ['копилка', {}, 'Копилка', 'Пополнить копилку', { kind: 'savingsDeposit' }],
-  ['цель', { goalId: '7' }, 'Ноутбук', 'Пополнить цель', { kind: 'goalDeposit', goalId: 7 }],
-])('%s', (_name, params, chip, submit, sent) => {
+  ['В копилку', {}, 'Копилка', 'Пополнить копилку', { kind: 'savingsDeposit' }],
+  ['Ноутбук', { goalId: '7' }, 'Ноутбук', 'Пополнить цель', { kind: 'goalDeposit', goalId: 7 }],
+])('%s', (title, params, chip, submit, sent) => {
   const lose = async () => {
     const view = await renderScreen(<DepositForm {...params} />);
     await tap(view.container, '5');
@@ -106,8 +108,12 @@ describe.each([
     await wait(0);
     expect(sees(container, NO_RESPONSE)).toBe(true);
     expect(state(container, 'Повторить')).toMatchObject({ busy: false });
+    expect(mockShow).not.toHaveBeenCalled();
     await tap(container, 'Повторить');
     await wait(0);
+    expect(mockShow.mock.calls).toEqual([
+      [expect.objectContaining({ message: `${title}: 5,00`, actionLabel: 'Отменить' })],
+    ]);
     expect(sendMoney).toHaveBeenCalledTimes(3);
     expect(sendMoney.mock.calls[0][0]).toMatchObject({
       ...sent,

@@ -253,6 +253,20 @@ test('не завершён расход: пополнение не отправ
   expect(jest.mocked(router.replace).mock.calls).toEqual([['/operation/new']]);
 });
 
+test('пополнено после закрытия экрана: сообщение всё равно есть', async () => {
+  const slow = deferred<unknown>();
+  sendMoney.mockReturnValue(slow.promise);
+  const { container, rerender } = await filled();
+  await tap(container, DEPOSIT);
+  await wait(0);
+  await rerender(null);
+  await act(async () => slow.resolve({ id: 5, amount_cents: 20000 }));
+  await wait(0);
+  expect(mockShow.mock.calls).toEqual([
+    [expect.objectContaining({ message: 'В копилку: 200,00', actionLabel: 'Отменить' })],
+  ]);
+});
+
 test('экран закрылся во время отправки: об отказе скажет сообщение снизу', async () => {
   const slow = deferred<unknown>();
   sendMoney.mockReturnValue(slow.promise);

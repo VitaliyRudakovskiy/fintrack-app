@@ -1,11 +1,14 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { getGoals } from '@/api/goals';
+import { currentSession } from '@/api/currentSession';
+import type { DepositReceipt } from '@/api/deposits';
+import { getGoals, type Goal } from '@/api/goals';
 import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
 import { useMe } from '@/api/useMe';
+import type { MoneyState } from '@/api/useMoneyMutation';
 import { useRetry } from '@/api/useRetry';
 import {
   depositInput,
@@ -16,6 +19,7 @@ import {
   type DepositAction,
   type DepositParams,
 } from '@/components/deposit/depositDraft';
+import { showDeposited } from '@/components/deposit/showDeposited';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { BalanceChange } from '@/components/ui/BalanceChange';
@@ -24,6 +28,7 @@ import { LoadError } from '@/components/ui/LoadError';
 import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
 import { NoteInput } from '@/components/ui/NoteInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { useSnackbar } from '@/components/ui/Snackbar';
 import { activeGoals } from '@/lib/goals';
 import { parseMoney } from '@/lib/money';
 import { spacing } from '@/theme/layout';
@@ -45,6 +50,8 @@ export function DepositForm(params: DepositParams) {
   const [draft, dispatch] = useReducer(depositReducer, params, initialDeposit);
   const { recipient, lost } = draft;
   const toSavings = recipient === 'savings';
+  const queryClient = useQueryClient();
+  const snackbar = useSnackbar();
 
   const me = useMe();
   const savings = useQuery({
@@ -87,6 +94,23 @@ export function DepositForm(params: DepositParams) {
     if (form.locked) return;
     dispatch(action);
     form.clearRefusal();
+  };
+
+  // По ответу, а не по состоянию экрана: к этому времени его могли закрыть.
+  const settle = async (attempt: Promise<MoneyState | null>) => {
+    const session = currentSession();
+    const result = await attempt;
+    if (result?.status !== 'done' || !result.operation) return;
+    const { id, amount_cents } = result.data as DepositReceipt;
+    const sent = result.operation;
+    if (sent.kind === 'savingsDeposit') {
+      showDeposited(snackbar, { kind: sent.kind, id }, amount_cents, undefined, session);
+    } else if (sent.kind === 'goalDeposit') {
+      const { kind, goalId } = sent;
+      const all = queryClient.getQueryData<Goal[]>(queryKeys.goals.list);
+      const name = all?.find((item) => item.id === goalId)?.name;
+      showDeposited(snackbar, { kind, id, goalId }, amount_cents, name, session);
+    }
   };
 
   const cents = parseMoney(draft.amountText) ?? 0;
@@ -135,12 +159,16 @@ export function DepositForm(params: DepositParams) {
       }
       button={
         form.canRepeat
-          ? { title: 'Повторить', onPress: () => void form.repeat(), loading: form.repeating }
+          ? {
+              title: 'Повторить',
+              onPress: () => void settle(form.repeat()),
+              loading: form.repeating,
+            }
           : {
               title:
                 cents === 0 ? 'Введите сумму' : toSavings ? 'Пополнить копилку' : 'Пополнить цель',
               onPress: () => {
-                if (input) void form.send(input);
+                if (input) void settle(form.send(input));
               },
               loading: form.sending,
               disabled:
