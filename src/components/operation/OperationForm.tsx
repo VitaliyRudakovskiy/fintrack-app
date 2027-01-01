@@ -6,6 +6,7 @@ import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
 import { useMe } from '@/api/useMe';
 import { useOrderedCategories } from '@/api/useOrderedCategories';
+import type { MoneyState } from '@/api/useMoneyMutation';
 import { useRetry } from '@/api/useRetry';
 import { CategorySheet } from '@/components/category/CategorySheet';
 import { AmountText } from '@/components/ui/AmountText';
@@ -27,6 +28,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { DateSheet } from './DateSheet';
 import { MoneyFormLayout } from './MoneyFormLayout';
+import { NO_RESPONSE } from './moneyFormState';
 import { NoCategories } from './NoCategories';
 import {
   draftReducer,
@@ -123,6 +125,10 @@ export function OperationForm(params: OperationFormProps) {
     // Без суммы копилки записать можно, поэтому полоса самой операции важнее.
     (fromSavings && savingsFailed && !savings && !form.banner);
 
+  const settle = (result: MoneyState | null) => {
+    if (result?.status === 'failed') void reloadCategories();
+  };
+
   const record = async () => {
     if (!category) return;
     const note = draft.note.trim();
@@ -137,8 +143,7 @@ export function OperationForm(params: OperationFormProps) {
       ? { kind: 'savingsSpend', body }
       : { kind: 'transaction', body: { ...body, type } };
     setSent(input);
-    const { status } = await form.send(input);
-    if (status === 'failed') void reloadCategories();
+    settle(await form.send(input));
   };
 
   const date = operation?.body.date ?? draft.pickedDate ?? today;
@@ -162,8 +167,8 @@ export function OperationForm(params: OperationFormProps) {
                   variant="personal"
                   options={TYPES}
                   value={type}
+                  // Без disabled: он побледнел бы, а нажатия запертая форма и так пропускает.
                   onChange={(next) => change({ set: 'type', type: next })}
-                  disabled={form.locked}
                 />
               </View>
             </ScreenHeader>
@@ -192,7 +197,7 @@ export function OperationForm(params: OperationFormProps) {
       error={
         failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : undefined
       }
-      banner={form.banner}
+      banner={form.canRepeat ? { icon: 'wifi-slash', message: NO_RESPONSE } : form.banner}
       keypad={
         noteFocused
           ? undefined
@@ -202,17 +207,25 @@ export function OperationForm(params: OperationFormProps) {
               disabled: form.locked || sheet !== null,
             }
       }
-      button={{
-        title:
-          categories?.length === 0 || (cents > 0 && (category || form.locked))
-            ? RECORD[type]
-            : cents === 0
-              ? 'Введите сумму'
-              : 'Выберите категорию',
-        onPress: () => void record(),
-        loading: form.sending,
-        disabled: !form.sending && (form.locked || cents === 0 || !category || !me),
-      }}
+      button={
+        form.canRepeat
+          ? {
+              title: 'Повторить',
+              onPress: () => void form.repeat().then(settle),
+              loading: form.repeating,
+            }
+          : {
+              title:
+                categories?.length === 0 || (cents > 0 && (category || form.locked))
+                  ? RECORD[type]
+                  : cents === 0
+                    ? 'Введите сумму'
+                    : 'Выберите категорию',
+              onPress: () => void record(),
+              loading: form.sending,
+              disabled: !form.sending && (form.locked || cents === 0 || !category || !me),
+            }
+      }
     >
       <View style={styles.content}>
         {isPending ? (

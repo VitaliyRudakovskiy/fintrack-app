@@ -48,7 +48,9 @@ beforeEach(() => {
   jest.mocked(getMe).mockResolvedValue({ id: 1, balance_cents: 100 } as never);
   jest
     .mocked(getCategories)
-    .mockResolvedValue([{ id: 2, name: 'Кафе', type: 'expense', icon: null, color: null }] as never);
+    .mockResolvedValue([
+      { id: 2, name: 'Кафе', type: 'expense', icon: null, color: null },
+    ] as never);
   sendMoney.mockReset().mockResolvedValue({ id: 5 });
 });
 
@@ -64,7 +66,9 @@ const has = (container: TestInstance, label: string) =>
   byRole(container, 'button').some((node) => node.props.accessibilityLabel === label);
 const tap = async (container: TestInstance, ...labels: string[]) => {
   for (const label of labels) {
-    await press(byRole(container, 'button').find((node) => node.props.accessibilityLabel === label)!);
+    await press(
+      byRole(container, 'button').find((node) => node.props.accessibilityLabel === label)!,
+    );
   }
 };
 

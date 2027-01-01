@@ -8,6 +8,8 @@ type BannerAction = { label: string; kind: 'retry' | 'leave' | 'open' };
 
 export type MoneyBanner = { text: string; action?: BannerAction } | null;
 
+export const NO_RESPONSE = 'Нет ответа. Повтор не спишет деньги дважды.';
+
 const OPERATION = {
   refused: 'Не удалось записать. Проверьте данные',
   recorded: 'Операция, вероятно, уже записана. Проверьте список операций',
@@ -46,7 +48,7 @@ export function moneyBanner(
       return { text: texts.recorded, action: leave };
     }
     return {
-      text: 'Нет ответа. Повтор не спишет деньги дважды.',
+      text: NO_RESPONSE,
       action: { label: 'Повторить', kind: 'retry' },
     };
   }

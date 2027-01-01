@@ -22,6 +22,7 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
   const { show } = useSnackbar();
   const closed = useRef(false);
   const discarding = useRef(false);
+  const running = useRef(false);
   const [lastResult, setLastResult] = useState<MoneyState>();
   const [repeating, setRepeating] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -54,10 +55,15 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
     return result;
   };
 
-  const repeat = async () => {
+  const repeat = async (): Promise<MoneyState | null> => {
+    // Второй вызов вернулся бы сразу и снял бы признак повтора, который ещё идёт.
+    if (running.current) return null;
+    running.current = true;
     setRepeating(true);
-    await send(retry);
+    const result = await send(retry);
+    running.current = false;
     setRepeating(false);
+    return result;
   };
 
   const leave = async () => {
@@ -100,6 +106,10 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
       actionLabel: banner.action?.label,
       onAction: banner.action && actions[banner.action.kind],
     },
+    /** Операцию можно отправить ещё раз, или такой повтор уже идёт. */
+    canRepeat: banner?.action?.kind === 'retry' || (repeating && !finished),
+    repeating,
+    repeat,
     send: (input: MoneyInput<K>) => send(() => submit(input)),
     /** Ввод изменился: прежний отказ больше не относится к нему. */
     clearRefusal: () => setLastResult(undefined),

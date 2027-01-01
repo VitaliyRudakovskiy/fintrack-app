@@ -99,6 +99,8 @@ const button = (container: TestInstance, label: string) => {
   if (!node) throw new Error(`Нет кнопки «${label}»`);
   return node;
 };
+const hasButton = (container: TestInstance, label: string) =>
+  byRole(container, 'button').some((item) => item.props.accessibilityLabel === label);
 const isDisabled = (node: TestInstance) => node.props.accessibilityState?.disabled === true;
 const sees = (container: TestInstance, text: string) => byText(container, text).length > 0;
 const tap = async (container: TestInstance, ...labels: string[]) => {
@@ -184,7 +186,8 @@ test('двойное нажатие: одна отправка, дата по М
   for (const label of ['Закрыть', '1', 'Стереть', 'Категория 3', 'Все']) {
     expect([label, isDisabled(button(container, label))]).toEqual([label, true]);
   }
-  expect(byRole(container, 'tab').every(isDisabled)).toBe(true);
+  await switchTo(container, 'Доход');
+  expect(chosen(container, 'Категория 2')).toBe(true);
   expect(button(container, RECORD).props.accessibilityState).toMatchObject({ busy: true });
   // Форма держит два вида операций, и закрытие блокирует любой из них.
   expect(
@@ -241,7 +244,7 @@ test('нет ответа: ввод заперт, крестик работае�
   await tap(container, RECORD);
   await wait(0);
   expect(sees(container, NO_RESPONSE)).toBe(true);
-  expect(isDisabled(button(container, RECORD))).toBe(true);
+  expect(hasButton(container, RECORD)).toBe(false);
   expect(isDisabled(button(container, '1'))).toBe(true);
   expect(isDisabled(button(container, 'Закрыть'))).toBe(false);
   // Баланс могли перечитать уже после записи расхода.
@@ -489,7 +492,7 @@ describe('доход', () => {
     const { container } = await show();
     expect(sees(container, '2\u00A0100,00')).toBe(true);
     expect(chosen(container, 'Зарплата')).toBe(true);
-    expect(isDisabled(button(container, 'Записать доход'))).toBe(true);
+    expect(hasButton(container, 'Записать доход')).toBe(false);
     await switchTo(container, 'Расход');
     expect(chosen(container, 'Зарплата')).toBe(true);
   });

@@ -187,9 +187,7 @@ describe('незавершённая операция другого вида, �
     expect(isDisabled(button(container, '1'))).toBe(true);
     for (const tab of byRole(container, 'tab')) await press(tab);
     expect(isSavingsMode(container)).toBe(savingsMode);
-    expect(isDisabled(button(container, RECORD)) || button(container, RECORD) === undefined).toBe(
-      true,
-    );
+    expect(button(container, RECORD)).toBeUndefined();
 
     await tap(container, 'Повторить');
     await wait(0);
