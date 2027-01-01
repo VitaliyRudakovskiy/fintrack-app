@@ -38,6 +38,7 @@ export function UnknownResultDialog({
       onConfirm={onRepeat}
       onCancel={onOpenList}
       onDismiss={onDismiss}
+      screenHoldsBack
       error={failed ? 'Не удалось открыть. Попробуйте ещё раз' : null}
     />
   );

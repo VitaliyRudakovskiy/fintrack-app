@@ -19,6 +19,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
 import { containedScrollStyle, dragAreaStyle } from './gestureStyle';
 import { IconButton } from './IconButton';
+import { useCloseOnBack } from './useCloseOnBack';
 import { usePan } from './usePan';
 
 const MAX_WIDTH = 480;
@@ -101,13 +102,17 @@ function Sheet({
   const close = () => {
     if (visible) onClose();
   };
+  useCloseOnBack(visible, close);
 
   const { panHandlers, wasDragged } = usePan({
     shouldStart: ({ dx, dy }) => visible && dy > DRAG_START && dy > Math.abs(dx),
     onMove: ({ dy }) => drag.set(Math.max(0, dy)),
     onEnd: (gesture) => {
       drag.set(withSpring(0, RETURN));
-      if (gesture && (gesture.dy > CLOSE_DISTANCE || (gesture.dy > 0 && gesture.vy > CLOSE_VELOCITY))) {
+      if (
+        gesture &&
+        (gesture.dy > CLOSE_DISTANCE || (gesture.dy > 0 && gesture.vy > CLOSE_VELOCITY))
+      ) {
         close();
       }
     },

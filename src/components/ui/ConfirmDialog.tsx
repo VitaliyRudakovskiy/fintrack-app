@@ -10,6 +10,7 @@ import { AppText } from './AppText';
 import { Button } from './Button';
 import { ErrorBanner } from './ErrorBanner';
 import { containedScrollStyle } from './gestureStyle';
+import { useCloseOnBack } from './useCloseOnBack';
 
 const WIDTH = 350;
 const GAP = 10;
@@ -33,6 +34,8 @@ type ConfirmDialogProps = {
   onCancel: () => void;
   /** Escape, «Назад» и нажатие на фон, когда вторая кнопка не отмена, а другое действие. */
   onDismiss?: () => void;
+  /** «Назад» браузера сюда не доходит: экран под окном не даёт себя закрыть и сам решает, что делать. */
+  screenHoldsBack?: boolean;
   loading?: boolean;
   error?: string | null;
 };
@@ -51,6 +54,7 @@ function Dialog({
   onConfirm,
   onCancel,
   onDismiss,
+  screenHoldsBack = false,
   loading = false,
   error,
 }: Omit<ConfirmDialogProps, 'visible'>) {
@@ -94,6 +98,7 @@ function Dialog({
   const dismiss = () => {
     if (!loading) (onDismiss ?? onCancel)();
   };
+  useCloseOnBack(!screenHoldsBack, dismiss);
 
   return (
     <Modal

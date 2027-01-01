@@ -16,6 +16,8 @@ import { SessionProvider, useSession } from '@/api/session';
 import { PendingOperationGate } from '@/components/operation/PendingOperationGate';
 import { SnackbarProvider, useSnackbar } from '@/components/ui/Snackbar';
 import { setupAppFocus } from '@/lib/appFocus';
+// Раньше роутера: после перезагрузки с открытой панелью её шаг истории надо убрать первым.
+import '@/lib/backSteps';
 import { FontsLoadedContext, fontMap } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
