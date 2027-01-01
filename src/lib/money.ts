@@ -44,6 +44,12 @@ export function applyKey(text: string, key: MoneyKey): string {
   return text.length >= MAX_RUBLE_DIGITS ? text : text + key;
 }
 
+/** Текст поля ввода из копеек, без разделителей тысяч: их поле расставляет само. */
+export function toAmountText(cents: number): string {
+  const { rubles, kopecks } = split(cents);
+  return `${rubles},${String(kopecks).padStart(2, '0')}`;
+}
+
 /** Копейки из введённого текста; null, если это не сумма. Пустой ввод равен нулю. */
 export function parseMoney(text: string): number | null {
   const compact = text.replace(/\s/g, '').replace(/\./g, ',');

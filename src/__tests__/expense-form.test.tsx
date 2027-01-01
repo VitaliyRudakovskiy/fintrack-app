@@ -1,0 +1,345 @@
+import { router, usePreventRemove } from 'expo-router';
+import { act } from 'react';
+import type { TestInstance } from 'test-renderer';
+
+import { getMe, type Profile } from '@/api/auth';
+import { getCategories, type Category } from '@/api/categories';
+import { ApiError, NoResponseError } from '@/api/client';
+import { sendMoneyOperation } from '@/api/money';
+import { resetMoneyState } from '@/api/useMoneyMutation';
+import NewOperationScreen from '@/app/operation/new';
+import type { PendingOperation } from '@/lib/pendingOperationStorage';
+import { STORAGE_KEYS } from '@/lib/storageKeys';
+import { byRole, byText, press } from '@/test-utils/render';
+import { deferred, renderScreen, wait } from '@/test-utils/screen';
+
+let mockParams: { source?: string };
+const mockShow = jest.fn();
+const mockStored = new Map<string, string>();
+const mockSetOptions = jest.fn();
+const mockNavigation = { setOptions: mockSetOptions };
+
+jest.mock('expo-router', () => ({
+  router: { canGoBack: () => true, back: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() },
+  useLocalSearchParams: () => mockParams,
+  useNavigation: () => mockNavigation,
+  usePreventRemove: jest.fn(),
+  useIsFocused: () => true,
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => 'bbbbbbbb-0000-4000-8000-000000000001',
+}));
+jest.mock('@/lib/storage', () => ({
+  getItem: async (key: string) => ({ ok: true, value: mockStored.get(key) ?? null }),
+  setItem: async (key: string, value: string) => Boolean(mockStored.set(key, value)),
+  removeItem: async (key: string) => mockStored.delete(key) || true,
+}));
+jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: mockShow }) }));
+jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
+jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
+jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
+jest.mock('@/api/transactions', () => ({ getTransactions: async () => [] }));
+jest.mock('@/api/money', () => ({ sendMoneyOperation: jest.fn() }));
+jest.mock('@/api/invalidate', () => ({ invalidateAfter: async () => {} }));
+
+const ME = { id: 1, name: 'Анна', color: '#8A3B5C', balance_cents: 128450 } as Profile;
+const CATEGORIES = Array.from({ length: 9 }, (_, index) => ({
+  id: index + 1,
+  name: `Категория ${index + 1}`,
+  type: 'expense',
+  icon: 'coffee',
+  color: '#A4541A',
+})) as Category[];
+// 31 декабря 22:30 UTC: в Минске уже 1 января.
+const NOW = new Date('2026-12-31T22:30:00Z');
+
+const loadMe = jest.mocked(getMe);
+const loadCategories = jest.mocked(getCategories);
+const sendMoney = jest.mocked(sendMoneyOperation);
+
+const operation: PendingOperation = {
+  kind: 'transaction',
+  key: 'aaaaaaaa-0000-4000-8000-000000000001',
+  profileId: 1,
+  createdAt: NOW.getTime() - 60_000,
+  body: { amount_cents: 4270, type: 'expense', category_id: 9, date: '2026-12-31' },
+};
+const store = (value: PendingOperation) =>
+  mockStored.set(STORAGE_KEYS.pendingOperation, JSON.stringify(value));
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+  resetMoneyState();
+  mockStored.clear();
+  mockParams = {};
+  for (const mock of [mockShow, mockSetOptions, router.back, router.replace, router.dismissTo]) {
+    jest.mocked(mock).mockClear();
+  }
+  loadMe.mockReset().mockResolvedValue(ME);
+  loadCategories.mockReset().mockResolvedValue(CATEGORIES);
+  sendMoney.mockReset().mockResolvedValue({ id: 5 });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+const show = () => renderScreen(<NewOperationScreen />);
+const button = (container: TestInstance, label: string) => {
+  const node = byRole(container, 'button').find((item) => item.props.accessibilityLabel === label);
+  if (!node) throw new Error(`Нет кнопки «${label}»`);
+  return node;
+};
+const isDisabled = (node: TestInstance) => node.props.accessibilityState?.disabled === true;
+const sees = (container: TestInstance, text: string) => byText(container, text).length > 0;
+const tap = async (container: TestInstance, ...labels: string[]) => {
+  for (const label of labels) await press(button(container, label));
+};
+const type = (container: TestInstance) => tap(container, '4', '2', 'Запятая', '7');
+const spoken = (container: TestInstance) =>
+  container.queryAll((node) => String(node.props['aria-label']).startsWith('Мой баланс'))[0].props[
+    'aria-label'
+  ];
+
+const RECORD = 'Записать расход';
+const REFUSED = 'Не удалось записать. Проверьте данные';
+const NO_RESPONSE = 'Нет ответа. Повтор не спишет деньги дважды.';
+
+async function filled() {
+  const view = await show();
+  await type(view.container);
+  await tap(view.container, 'Категория 2');
+  return view;
+}
+
+test('подпись и доступность кнопки: сумма, категория, баланс', async () => {
+  const slowMe = deferred<Profile>();
+  loadMe.mockReturnValue(slowMe.promise);
+  const { container } = await show();
+  expect(isDisabled(button(container, 'Введите сумму'))).toBe(true);
+  await tap(container, '4');
+  expect(isDisabled(button(container, 'Выберите категорию'))).toBe(true);
+  await tap(container, 'Категория 1');
+  // Без профиля неизвестно, с чьего баланса списать.
+  expect(isDisabled(button(container, RECORD))).toBe(true);
+  await act(async () => slowMe.resolve(ME));
+  await wait(0);
+  expect(isDisabled(button(container, RECORD))).toBe(false);
+  await tap(container, 'Стереть');
+  expect(isDisabled(button(container, 'Введите сумму'))).toBe(true);
+});
+
+test('семь категорий и «Все»', async () => {
+  const { container } = await show();
+  const tiles = byRole(container, 'button')
+    .map((node) => node.props.accessibilityLabel)
+    .filter((label) => /^(Категория|Все)/.test(label));
+  expect(tiles).toEqual([...CATEGORIES.slice(0, 7).map(({ name }) => name), 'Все']);
+});
+
+test('«станет» считается в копейках, расход больше баланса уводит в минус', async () => {
+  const { container } = await filled();
+  expect(spoken(container)).toBe(
+    'Мой баланс: было 1284 рубля 50 копеек, станет 1241 рубль 80 копеек',
+  );
+  await tap(container, 'Стереть', 'Стереть', '9', '9');
+  expect(spoken(container)).toMatch(/станет минус 3014 рублей 50 копеек$/);
+  expect(isDisabled(button(container, RECORD))).toBe(false);
+});
+
+test('двойное нажатие: одна отправка, дата по Минску, ввод заперт, экран закрыт один раз', async () => {
+  const slow = deferred<unknown>();
+  sendMoney.mockReturnValue(slow.promise);
+  const { container } = await filled();
+  const record = button(container, RECORD);
+  await act(async () => {
+    record.props.onClick({ nativeEvent: {} });
+    record.props.onClick({ nativeEvent: {} });
+  });
+  await wait(0);
+  expect(sendMoney).toHaveBeenCalledTimes(1);
+  expect(sendMoney.mock.calls[0][0].body).toEqual({
+    amount_cents: 4270,
+    type: 'expense',
+    category_id: 2,
+    date: '2027-01-01',
+  });
+
+  for (const label of ['Закрыть', '1', 'Стереть', 'Категория 3', 'Все']) {
+    expect([label, isDisabled(button(container, label))]).toEqual([label, true]);
+  }
+  expect(byRole(container, 'tab').every(isDisabled)).toBe(true);
+  expect(button(container, RECORD).props.accessibilityState).toMatchObject({ busy: true });
+  expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(true);
+  expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
+  expect(router.back).not.toHaveBeenCalled();
+
+  await act(async () => slow.resolve({ id: 5 }));
+  await wait(0);
+  expect(router.back).toHaveBeenCalledTimes(1);
+  // Пока экран уезжает, ещё раз записать нельзя.
+  expect(isDisabled(button(container, '1'))).toBe(true);
+  expect(button(container, RECORD).props.accessibilityState).toMatchObject({ busy: true });
+  expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(false);
+  expect(spoken(container)).not.toMatch(/станет/);
+});
+
+test('отказ: текст, ввод на месте, категории перечитаны; правка убирает текст', async () => {
+  sendMoney.mockRejectedValue(new ApiError(400, 'invalid_input'));
+  const { container } = await filled();
+  loadCategories.mockClear();
+  await tap(container, RECORD);
+  await wait(0);
+  expect(sees(container, REFUSED)).toBe(true);
+  expect(spoken(container)).toMatch(/станет 1241 рубль 80 копеек$/);
+  expect(loadCategories).toHaveBeenCalledTimes(1);
+  expect(router.back).not.toHaveBeenCalled();
+
+  await tap(container, 'Категория 3');
+  expect(sees(container, REFUSED)).toBe(false);
+  await tap(container, RECORD);
+  await wait(0);
+  expect(sees(container, REFUSED)).toBe(true);
+  await tap(container, 'Стереть');
+  expect(sees(container, REFUSED)).toBe(false);
+});
+
+test('категорию удалили: после отказа нужно выбрать другую', async () => {
+  sendMoney.mockRejectedValue(new ApiError(400, 'invalid_input'));
+  const { container } = await filled();
+  loadCategories.mockResolvedValue(CATEGORIES.filter(({ id }) => id !== 2));
+  await tap(container, RECORD);
+  await wait(0);
+  expect(isDisabled(button(container, 'Выберите категорию'))).toBe(true);
+});
+
+test('нет ответа: ввод заперт, крестик работает, повтор уходит с тем же ключом', async () => {
+  sendMoney.mockRejectedValueOnce(new NoResponseError('network', null));
+  const { container } = await filled();
+  await tap(container, RECORD);
+  await wait(0);
+  expect(sees(container, NO_RESPONSE)).toBe(true);
+  expect(isDisabled(button(container, RECORD))).toBe(true);
+  expect(isDisabled(button(container, '1'))).toBe(true);
+  expect(isDisabled(button(container, 'Закрыть'))).toBe(false);
+  // Баланс могли перечитать уже после записи расхода.
+  expect(spoken(container)).toBe('Мой баланс: 1284 рубля 50 копеек');
+
+  const slow = deferred<unknown>();
+  sendMoney.mockReturnValue(slow.promise);
+  await tap(container, 'Повторить');
+  await wait(0);
+  expect(spoken(container)).not.toMatch(/станет/);
+  await act(async () => slow.resolve({ id: 5 }));
+  await wait(0);
+  expect(sendMoney).toHaveBeenCalledTimes(2);
+  expect(sendMoney.mock.calls[1][0]).toEqual(sendMoney.mock.calls[0][0]);
+  expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+test('операцию завершила другая вкладка: «Повторить» не отпирает форму, вторая отправка невозможна', async () => {
+  sendMoney.mockRejectedValue(new NoResponseError('network', null));
+  const { container } = await filled();
+  await tap(container, RECORD);
+  await wait(0);
+  mockStored.clear();
+  await tap(container, 'Повторить');
+  await wait(0);
+  expect(sees(container, 'Операция, вероятно, уже записана. Проверьте список операций')).toBe(true);
+  for (const label of ['1', RECORD]) expect(isDisabled(button(container, label))).toBe(true);
+  await tap(container, RECORD);
+  await wait(0);
+  expect(sendMoney).toHaveBeenCalledTimes(1);
+
+  await tap(container, 'Открыть операции');
+  await wait(0);
+  expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/operations']]);
+  // Пока экран уезжает, прежняя сумма на месте, но записать её нельзя.
+  for (const label of ['1', RECORD]) expect(isDisabled(button(container, label))).toBe(true);
+  expect(sendMoney).toHaveBeenCalledTimes(1);
+});
+
+test('после перезапуска форма заполнена прежней операцией, повтор отправляет её же', async () => {
+  store(operation);
+  const { container } = await show();
+  expect(sees(container, '42,70')).toBe(true);
+  expect(button(container, 'Категория 9').props.accessibilityState).toMatchObject({
+    selected: true,
+  });
+  expect(sees(container, NO_RESPONSE)).toBe(true);
+  await tap(container, 'Повторить');
+  await wait(0);
+  expect(sendMoney.mock.calls).toEqual([[operation]]);
+});
+
+test('запись устарела: отправки нет, «Открыть операции» её удаляет', async () => {
+  store({ ...operation, createdAt: NOW.getTime() - 48 * 3_600_000 });
+  const { container } = await show();
+  expect(sees(container, 'Прошлую операцию повторить уже нельзя. Проверьте список операций')).toBe(
+    true,
+  );
+  expect(isDisabled(button(container, RECORD))).toBe(true);
+  await tap(container, 'Открыть операции');
+  await wait(0);
+  expect(sendMoney).not.toHaveBeenCalled();
+  expect(mockStored.size).toBe(0);
+  expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/operations']]);
+});
+
+test('не завершено пополнение: расход не отправлен, «Открыть» ведёт к пополнению', async () => {
+  store({
+    kind: 'savingsDeposit',
+    key: operation.key,
+    profileId: 1,
+    createdAt: operation.createdAt,
+    body: { amount_cents: 500 },
+  });
+  const { container } = await filled();
+  await tap(container, RECORD);
+  await wait(0);
+  expect(sees(container, 'Сначала завершите пополнение копилки. Эта операция не отправлена.')).toBe(
+    true,
+  );
+  expect(sendMoney).not.toHaveBeenCalled();
+  await tap(container, 'Открыть');
+  expect(jest.mocked(router.replace).mock.calls).toEqual([['/deposit']]);
+  expect(mockStored.size).toBe(1);
+});
+
+test('экран закрылся во время отправки: об отказе скажет сообщение снизу', async () => {
+  const slow = deferred<unknown>();
+  sendMoney.mockReturnValue(slow.promise);
+  const { container, rerender } = await filled();
+  await tap(container, RECORD);
+  await wait(0);
+  await rerender(null);
+  await act(async () => slow.reject(new ApiError(400, 'invalid_input')));
+  await wait(0);
+  expect(mockShow.mock.calls).toEqual([[{ message: REFUSED, tone: 'error' }]]);
+});
+
+test('категории и баланс не загрузились: «Повторить» загружает оба', async () => {
+  loadMe.mockRejectedValueOnce(new Error('нет сети'));
+  loadCategories.mockRejectedValueOnce(new Error('нет сети'));
+  const { container } = await show();
+  expect(sees(container, 'Не удалось загрузить')).toBe(true);
+  await tap(container, 'Повторить');
+  await wait(0);
+  expect(sees(container, 'Не удалось загрузить')).toBe(false);
+  expect(button(container, 'Категория 1')).toBeDefined();
+  expect(spoken(container)).toBe(
+    'Мой баланс: было 1284 рубля 50 копеек, станет 1284 рубля 50 копеек',
+  );
+});
+
+test('трата из копилки пока недоступна: кнопки записи нет', async () => {
+  mockParams = { source: 'savings' };
+  const { container } = await show();
+  expect(sees(container, 'Из копилки')).toBe(true);
+  expect(byRole(container, 'button').map((node) => node.props.accessibilityLabel)).toEqual([
+    'Закрыть',
+  ]);
+});

@@ -1,6 +1,23 @@
-import { applyKey, formatMoney, parseMoney, spokenMoney, type MoneyKey } from '@/lib/money';
+import {
+  applyKey,
+  formatMoney,
+  parseMoney,
+  spokenMoney,
+  toAmountText,
+  type MoneyKey,
+} from '@/lib/money';
 
 const DIGITS: MoneyKey[] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+test.each([
+  [4270, '42,70'],
+  [5, '0,05'],
+  [128450000, '1284500,00'],
+])('toAmountText(%d): %s, и ввод можно продолжить', (cents, text) => {
+  expect(toAmountText(cents)).toBe(text);
+  expect(parseMoney(text)).toBe(cents);
+  expect(applyKey(text, 'backspace')).toBe(text.slice(0, -1));
+});
 
 describe('formatMoney', () => {
   it.each<[cents: number, plain: string, signed: string]>([

@@ -16,11 +16,13 @@ jest.mock('@/lib/storage', () => ({
   setItem: async () => true,
   removeItem: async () => true,
 }));
-// Данные здесь не нужны: экраны остаются в загрузке.
+/** Без ответа экраны остаются в загрузке: здесь почти нигде данные не нужны. */
+const mockRequest = jest.fn<Promise<unknown>, [method: string, path: string]>();
 jest.mock('@/api/client', () => ({
   ...jest.requireActual('@/api/client'),
-  request: () => new Promise(() => {}),
+  request: (method: string, path: string) => mockRequest(method, path),
 }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'aaaaaaaa-0000-4000-8000-000000000001' }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 
 const onSession = jest.fn<void, [ReturnType<typeof useSession>]>();
@@ -35,6 +37,7 @@ const context = requireContextWithOverrides('src/app', { 'goals/closed': ClosedG
 
 /** Заголовок «Главной». */
 const HOME = 'Мой баланс, BYN';
+const MENU = ['Главная', 'Операции', 'Накопления', 'Отчёт'];
 const SLIDE_UP = 'slide_from_bottom';
 const SLIDE_SIDE = 'slide_from_right';
 
@@ -43,6 +46,7 @@ let token: string | null;
 
 beforeEach(() => {
   token = 'token-1';
+  mockRequest.mockReset().mockReturnValue(new Promise(() => {}));
   jest.mocked(getItem).mockImplementation(async () => ({ ok: true, value: token }));
 });
 
@@ -61,8 +65,11 @@ const hidden = (node: TestInstance | null): boolean =>
   (node.props.activityState === 0 || node.props['aria-hidden'] === true || hidden(node.parent));
 const visible = (role: string) => byRole(root.container, role).filter((node) => !hidden(node));
 const title = () => visible('header').map((node) => node.children.join(''));
+/** Нижнее меню; такая же роль у переключателя «Расход / Доход». */
+const menu = () =>
+  visible('tab').filter(({ props }) => MENU.includes(props.accessibilityLabel as string));
 const activeTab = () =>
-  visible('tab')
+  menu()
     .filter((node) => node.props.accessibilityState.selected)
     .map((node) => node.props.accessibilityLabel);
 const find = (role: string, label: string) => {
@@ -87,7 +94,9 @@ test.each([
 });
 
 test.each([
-  ['/operation/new', 'Новая операция', SLIDE_UP],
+  // Вместо заголовка у неё переключатель.
+  ['/operation/new', null, SLIDE_UP],
+  ['/operation/new?source=savings', 'Из копилки', SLIDE_UP],
   ['/deposit', 'Пополнить', SLIDE_UP],
   ['/opening-balance', 'Начальный остаток', SLIDE_UP],
   ['/savings/deposits', 'Пополнения', SLIDE_SIDE],
@@ -103,8 +112,8 @@ test.each([
   ['/categories/presets', 'Готовый набор', SLIDE_UP],
 ])('%s по прямой ссылке: меню нет, кнопка ведёт на «Главную»', async (path, name, animation) => {
   await open(path);
-  expect(title()).toEqual([name]);
-  expect(visible('tab')).toHaveLength(0);
+  expect(title()).toEqual(name ? [name] : []);
+  expect(menu()).toHaveLength(0);
   expect(nested().map((node) => node.props.stackAnimation)).toEqual([animation]);
   // «Главная» уже лежит под экраном: на Android туда ведёт и системная кнопка.
   expect(router.canGoBack()).toBe(true);
@@ -138,12 +147,33 @@ test('«+» открывает запись поверх раздела, дво�
     add.props.onClick({ nativeEvent: {} });
     add.props.onClick({ nativeEvent: {} });
   });
-  expect(title()).toEqual(['Новая операция']);
+  expect(find('button', 'Введите сумму')).toBeDefined();
   expect(nested()).toHaveLength(1);
 
   await press(find('button', 'Закрыть'));
   expect(title()).toEqual(['Накопления']);
   expect(activeTab()).toEqual(['Накопления']);
+});
+
+test('запись расхода: пока идёт отправка, «Назад» не закрывает экран, после успеха он закрыт', async () => {
+  let finish = (_result: unknown) => {};
+  mockRequest.mockImplementation((method, path) => {
+    if (method === 'POST') return new Promise((resolve) => (finish = resolve));
+    if (path === '/auth/me') return Promise.resolve({ id: 1, name: 'Анна', balance_cents: 100 });
+    if (path === '/categories') return Promise.resolve([{ id: 1, name: 'Кафе', type: 'expense' }]);
+    return Promise.resolve([]);
+  });
+  await open('/operations');
+  await press(find('button', 'Записать операцию'));
+  await press(find('button', '5'));
+  await press(find('button', 'Кафе'));
+  await press(find('button', 'Записать расход'));
+
+  await goBack();
+  expect(nested()).toHaveLength(1);
+  await act(async () => finish({ id: 5 }));
+  expect(nested()).toHaveLength(0);
+  expect(title()).toEqual(['Операции']);
 });
 
 describe('вход', () => {
