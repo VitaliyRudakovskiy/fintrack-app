@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -16,6 +17,7 @@ import { useRetry } from '@/api/useRetry';
 import { CategorySheet } from '@/components/category/CategorySheet';
 import { AmountText } from '@/components/ui/AmountText';
 import { BalanceChange } from '@/components/ui/BalanceChange';
+import { Button } from '@/components/ui/Button';
 import { CategoryTile, TileGrid } from '@/components/ui/CategoryTile';
 import { Chip } from '@/components/ui/Chip';
 import { LoadError } from '@/components/ui/LoadError';
@@ -221,6 +223,12 @@ export function OperationForm(params: OperationFormProps) {
 
   // У дохода источник один.
   const canPickSource = type === 'expense' && !form.locked;
+  const createCategory = () => {
+    // Второе нажатие, пока панель уезжает.
+    if (sheet !== 'category') return;
+    closeSheet();
+    router.push(`/categories/new?type=${type}`);
+  };
   const date = operation?.body.date ?? draft.pickedDate ?? today;
 
   return (
@@ -393,6 +401,9 @@ export function OperationForm(params: OperationFormProps) {
         onSelect={(id) => change({ set: 'category', type, id })}
         visible={sheet === 'category'}
         onClose={closeSheet}
+        footer={
+          <Button title="Новая категория" variant="soft" fullWidth onPress={createCategory} />
+        }
       />
       <DateSheet
         value={date}

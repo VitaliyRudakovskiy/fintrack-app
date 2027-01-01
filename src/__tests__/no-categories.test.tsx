@@ -13,7 +13,7 @@ import { renderScreen, wait } from '@/test-utils/screen';
 
 const mockNavigation = { setOptions: jest.fn() };
 jest.mock('expo-router', () => ({
-  router: { navigate: jest.fn() },
+  router: { navigate: jest.fn(), push: jest.fn() },
   useNavigation: () => mockNavigation,
   usePreventRemove: jest.fn(),
   useIsFocused: () => true,
@@ -42,6 +42,7 @@ beforeEach(() => {
   resetMoneyState();
   clearCreatedCategory();
   jest.mocked(router.navigate).mockClear();
+  jest.mocked(router.push).mockClear();
   load.mockReset().mockResolvedValue([]);
 });
 
@@ -103,6 +104,49 @@ test('созданная категория выбрана, сумма на ме
   });
   expect(button(container, 'Записать расход')?.props.accessibilityState?.disabled).not.toBe(true);
   expect(sees(container, TITLE)).toBe(false);
+});
+
+test.each([
+  [{}, 'expense'],
+  [{ type: 'income' }, 'income'],
+  [{ source: 'savings' }, 'expense'],
+])('«Новая категория» из панели, %j: один переход, созданная выбрана', async (params, type) => {
+  load.mockResolvedValue([1, 2].map((id) => category(id, type)));
+  const { container, client } = await renderScreen(<OperationForm {...params} />);
+  await tap(container, '5', 'Категория 1', 'Все');
+  const create = button(container, 'Новая категория')!;
+  await press(create);
+  await press(create);
+  expect(jest.mocked(router.push).mock.calls).toEqual([[`/categories/new?type=${type}`]]);
+  await wait(1000);
+  expect(button(container, 'Новая категория')).toBeUndefined();
+
+  publishCreatedCategory({ id: 9, type: type as Category['type'] });
+  await returnToScreen();
+  // Список ещё прежний: операцию без видимой категории не записать.
+  expect(button(container, 'Выберите категорию')).toBeDefined();
+  client.setQueryData(
+    queryKeys.categories,
+    [1, 2, 9].map((id) => category(id, type)),
+  );
+  await wait(0);
+  expect(button(container, 'Категория 9')?.props.accessibilityState).toMatchObject({
+    selected: true,
+  });
+  expect(button(container, type === 'income' ? 'Записать доход' : 'Записать расход')).toBeDefined();
+  expect(button(container, 'Новая категория')).toBeUndefined();
+});
+
+test('экран категории закрыт без создания: выбор прежний', async () => {
+  load.mockResolvedValue([category(1, 'expense')]);
+  const { container } = await renderScreen(<OperationForm />);
+  await tap(container, '5', 'Категория 1', 'Все', 'Новая категория');
+  await wait(1000);
+  await returnToScreen();
+  expect(button(container, 'Категория 1')?.props.accessibilityState).toMatchObject({
+    selected: true,
+  });
+  expect(button(container, 'Записать расход')).toBeDefined();
 });
 
 test('категория другого типа не выбирается и тип не меняет', async () => {
