@@ -11,6 +11,7 @@ import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { Icon } from '@/components/ui/Icon';
 import { formatFullDate } from '@/lib/dates';
@@ -21,6 +22,7 @@ import { categoryColor } from '@/theme/category-color';
 import { radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { deleteConfirmText } from './deleteConfirmText';
 import { useDeleteOperation } from './useDeleteOperation';
 
 const PLATE_SIZE = 52;
@@ -52,7 +54,11 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
   });
   const { data: me } = useMe();
 
-  const { remove, deleting, error, clearError } = useDeleteOperation(operation, onClose);
+  const [asking, setAsking] = useState(false);
+  const { remove, deleting, error, clearError } = useDeleteOperation(operation, () => {
+    setAsking(false);
+    onClose();
+  });
   const close = () => {
     if (!deleting) onClose();
   };
@@ -60,7 +66,11 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
-    if (visible) clearError();
+    if (visible) {
+      clearError();
+      // Панель могла закрыться мимо окна, например при уходе с экрана.
+      setAsking(false);
+    }
   }
 
   const { amount_cents: cents, type, source, date, note } = operation;
@@ -90,6 +100,19 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
           onPress={() => void remove()}
         />
       </View>
+    );
+  } else if (me && author) {
+    // Чужую операцию одним случайным нажатием не удалить.
+    footer = (
+      <Button
+        title="Удалить операцию"
+        variant="danger"
+        fullWidth
+        onPress={() => {
+          clearError();
+          setAsking(true);
+        }}
+      />
     );
   }
 
@@ -135,6 +158,18 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
           <Row label="Заметка" value={note.trim()} />
         </View>
       </View>
+      {/* Внутри панели: снаружи окно оказалось бы под ней. */}
+      <ConfirmDialog
+        {...deleteConfirmText(operation, author ?? '', category?.name)}
+        visible={asking}
+        confirmLabel="Удалить"
+        confirmVariant="danger"
+        cancelLabel="Оставить"
+        onConfirm={remove}
+        onCancel={() => setAsking(false)}
+        loading={deleting}
+        error={error}
+      />
     </BottomSheet>
   );
 }

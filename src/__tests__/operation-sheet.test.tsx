@@ -252,15 +252,113 @@ describe('удаление своей операции', () => {
     expect(jest.mocked(invalidateAfter).mock.calls).toEqual([['savingsSpend']]);
   });
 
-  test.each<[string, Partial<Transaction>]>([
-    ['чужая', { author_id: 2 }],
-    ['чужая трата из копилки', { author_id: 2, source: 'savings_spend' }],
-  ])('%s: кнопки нет', async (_name, fields) => {
-    expect(buttons((await show(fields)).container, DELETE)).toHaveLength(0);
+  test('окна с вопросом нет', async () => {
+    const { container } = await show();
+    jest.mocked(deleteTransaction).mockReturnValueOnce(new Promise(() => {}));
+    await press(buttons(container, DELETE)[0]);
+    expect(buttons(container, 'Оставить')).toHaveLength(0);
   });
 
   test('профиль не загружен: кнопки нет', async () => {
     jest.mocked(getMe).mockReturnValue(new Promise(() => {}));
     expect(buttons((await show()).container, DELETE)).toHaveLength(0);
+  });
+});
+
+describe('удаление чужой операции', () => {
+  const TITLE = 'Удалить операцию Максима?';
+  const ask = async (fields: Partial<Transaction> = {}) => {
+    const view = await show({ author_id: 2, ...fields });
+    await press(buttons(view.container, DELETE)[0]);
+    return view.container;
+  };
+  const dialog = (container: TestInstance) =>
+    container.queryAll(
+      (node) => node.props['aria-label'] === TITLE && 'onRequestClose' in node.props,
+    )[0];
+
+  test('сначала вопрос, «Оставить» и «Назад» возвращают в панель без запроса', async () => {
+    const container = await ask();
+    expect(sees(container, TITLE)).toBe(true);
+    expect(
+      sees(
+        container,
+        'Продукты, 42,70. Деньги вернутся на баланс Максима. Восстановить операцию нельзя.',
+      ),
+    ).toBe(true);
+    await press(buttons(container, 'Оставить')[0]);
+    expect(sees(container, TITLE)).toBe(false);
+    await press(buttons(container, DELETE)[0]);
+    await act(async () => dialog(container).props.onRequestClose());
+    expect(sees(container, TITLE)).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(deleteTransaction).not.toHaveBeenCalled();
+  });
+
+  test('«Удалить»: один запрос, пока он идёт, ничего не закрыть', async () => {
+    const container = await ask();
+    const reply = deferred<void>();
+    jest.mocked(deleteTransaction).mockReturnValueOnce(reply.promise);
+    const { onClick } = buttons(container, 'Удалить')[0].props;
+    await act(async () => {
+      onClick({ nativeEvent: {} });
+      onClick({ nativeEvent: {} });
+    });
+    await press(buttons(container, 'Оставить')[0]);
+    await act(async () => dialog(container).props.onRequestClose());
+    await act(async () => modal(container).props.onRequestClose());
+    expect(sees(container, TITLE)).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+
+    await act(async () => reply.resolve());
+    expect(jest.mocked(deleteTransaction).mock.calls).toEqual([[7]]);
+    expect(sees(container, TITLE)).toBe(false);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockShow).not.toHaveBeenCalled();
+    expect(jest.mocked(invalidateAfter).mock.calls).toEqual([['transaction']]);
+  });
+
+  test('трата из копилки уходит своим запросом', async () => {
+    const container = await ask({ source: 'savings_spend' });
+    await press(buttons(container, 'Удалить')[0]);
+    expect(jest.mocked(cancelSavingsSpend).mock.calls).toEqual([[7]]);
+    expect(deleteTransaction).not.toHaveBeenCalled();
+    expect(jest.mocked(invalidateAfter).mock.calls).toEqual([['savingsSpend']]);
+  });
+
+  test('ошибка в окне, затем «уже удалили»', async () => {
+    const container = await ask();
+    jest
+      .mocked(deleteTransaction)
+      .mockRejectedValueOnce(new NoResponseError('network', null))
+      .mockRejectedValueOnce(new ApiError(404, 'not_found'));
+    await press(buttons(container, 'Удалить')[0]);
+    expect(byText(dialog(container), FAILED)).toHaveLength(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Новый вопрос начинается без прошлой ошибки.
+    await press(buttons(container, 'Оставить')[0]);
+    expect(sees(container, FAILED)).toBe(false);
+    await press(buttons(container, DELETE)[0]);
+    expect(sees(container, FAILED)).toBe(false);
+
+    await press(buttons(container, 'Удалить')[0]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockShow.mock.calls).toEqual([[{ tone: 'success', message: 'Операцию уже удалили' }]]);
+  });
+
+  test('панель закрылась вместе с окном: в следующий раз вопроса нет, пока не спросят', async () => {
+    const { container, rerender } = await show({ author_id: 2 });
+    await press(buttons(container, DELETE)[0]);
+    await rerender(sheet(null));
+    await wait(100);
+    await rerender(sheet({ ...OPERATION, author_id: 2 }));
+    expect(sees(container, TITLE)).toBe(false);
+    await press(buttons(container, DELETE)[0]);
+    expect(sees(container, TITLE)).toBe(true);
+  });
+
+  test('автор неизвестен: кнопки нет', async () => {
+    expect(buttons((await show({ author_id: 9 })).container, DELETE)).toHaveLength(0);
   });
 });
