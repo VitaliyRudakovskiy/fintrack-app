@@ -24,6 +24,7 @@ type TextFieldProps = Pick<
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  onBlur?: () => void;
   placeholder?: string;
   hint?: string;
   /** Показывается вместо hint. */
@@ -41,6 +42,7 @@ export function TextField({
   secure = false,
   disabled = false,
   autoComplete,
+  onBlur,
   ...input
 }: TextFieldProps) {
   const { colors } = useTheme();
@@ -84,7 +86,10 @@ export function TextField({
             secureTextEntry={secure && !shown}
             placeholderTextColor={colors['ink-3']}
             onFocus={() => setHasFocus(true)}
-            onBlur={() => setHasFocus(false)}
+            onBlur={() => {
+              setHasFocus(false);
+              onBlur?.();
+            }}
             style={[
               textStyle('bodyText', fontsLoaded),
               styles.input,
