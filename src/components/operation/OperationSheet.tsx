@@ -72,11 +72,14 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
     source === 'savings_spend' ? 'Общая копилка' : own ? 'Мой баланс' : author && balanceOf(author);
 
   let footer: ReactNode;
-  if (own && source === 'manual') {
+  if (own) {
+    const effect = income ? 'спишутся с вашего баланса' : 'вернутся на ваш баланс';
     footer = (
       <View style={styles.content}>
         <AppText variant="caption" color="ink-3">
-          {`${formatMoney(cents)} ${income ? 'спишутся с вашего баланса' : 'вернутся на ваш баланс'}. Изменить операцию нельзя: удалите её и запишите новую.`}
+          {source === 'savings_spend'
+            ? `${formatMoney(cents)} вернутся в копилку, ваш баланс не изменится.`
+            : `${formatMoney(cents)} ${effect}. Изменить операцию нельзя: удалите её и запишите новую.`}
         </AppText>
         {error ? <ErrorBanner message={error} /> : null}
         <Button

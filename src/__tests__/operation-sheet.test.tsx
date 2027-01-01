@@ -230,9 +230,31 @@ describe('удаление своей операции', () => {
     expect(invalidateAfter).not.toHaveBeenCalled();
   });
 
+  test('трата из копилки: своя отмена вместо DELETE, обновлена копилка', async () => {
+    const { container } = await show({ source: 'savings_spend' });
+    expect(sees(container, '42,70 вернутся в копилку, ваш баланс не изменится.')).toBe(true);
+    const { onClick } = buttons(container, DELETE)[0].props;
+    await act(async () => {
+      onClick({ nativeEvent: {} });
+      onClick({ nativeEvent: {} });
+    });
+    expect(jest.mocked(cancelSavingsSpend).mock.calls).toEqual([[7]]);
+    expect(deleteTransaction).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(invalidateAfter).mock.calls).toEqual([['savingsSpend']]);
+  });
+
+  test('трату из копилки уже отменили: сообщение, данные обновлены', async () => {
+    jest.mocked(cancelSavingsSpend).mockRejectedValue(new ApiError(404, 'not_found'));
+    const { container } = await show({ source: 'savings_spend' });
+    await press(buttons(container, DELETE)[0]);
+    expect(mockShow.mock.calls).toEqual([[{ tone: 'success', message: 'Операцию уже удалили' }]]);
+    expect(jest.mocked(invalidateAfter).mock.calls).toEqual([['savingsSpend']]);
+  });
+
   test.each<[string, Partial<Transaction>]>([
     ['чужая', { author_id: 2 }],
-    ['своя трата из копилки', { source: 'savings_spend' }],
+    ['чужая трата из копилки', { author_id: 2, source: 'savings_spend' }],
   ])('%s: кнопки нет', async (_name, fields) => {
     expect(buttons((await show(fields)).container, DELETE)).toHaveLength(0);
   });
