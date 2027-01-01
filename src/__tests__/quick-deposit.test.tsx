@@ -66,7 +66,12 @@ test('у каждой кнопки своя сумма в копейках, дв
 });
 
 test('закрытая цель и загрузка: быстрых сумм нет', async () => {
-  load.mockResolvedValueOnce({ ...GOAL, status: 'archived' } as Goal);
+  load.mockResolvedValueOnce({
+    ...GOAL,
+    status: 'archived',
+    archived_at: '2026-12-20T10:00:00Z',
+    created_at: '2026-06-03T10:00:00Z',
+  } as Goal);
   const closed = await renderScreen(<GoalScreen />);
   expect(byText(closed.container, TITLE)).toHaveLength(0);
   load.mockReturnValueOnce(new Promise(() => {}));

@@ -44,6 +44,8 @@ const GOAL = {
   current_cents: 124000,
   status: 'active',
   archived_amount_cents: null,
+  archived_at: null,
+  created_at: '2026-06-03T10:00:00Z',
 } as Goal;
 const deposit = (id: number, author_id: number, created_at: string, note = ''): Deposit => ({
   id,
@@ -160,9 +162,17 @@ test('жест обновляет цель, пополнения и профил
 });
 
 test('закрытая цель: блока нет', async () => {
-  loadGoal.mockResolvedValue({ ...GOAL, status: 'archived', archived_amount_cents: 124000 });
+  loadGoal.mockResolvedValue({
+    ...GOAL,
+    status: 'archived',
+    archived_amount_cents: 124000,
+    archived_at: '2026-12-20T10:00:00Z',
+  });
   const { container } = await show();
-  expect(sees(container, 'Пополнения')).toBe(false);
+  expect(byRole(container, 'button').map((node) => node.props.accessibilityLabel)).toEqual([
+    'Назад',
+    'Пополнения',
+  ]);
   expect(rows(container)).toEqual([]);
 });
 

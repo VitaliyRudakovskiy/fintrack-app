@@ -86,6 +86,11 @@ export function formatFullDate(date: ISODate): string {
   return `${formatDayMonth(date)} ${parse(date).year}`;
 }
 
+/** «30 декабря»; год добавляется, если он не текущий. */
+export function formatDate(date: ISODate, today: ISODate): string {
+  return parse(date).year === parse(today).year ? formatDayMonth(date) : formatFullDate(date);
+}
+
 /** «Среда, 30 декабря» */
 export function formatHeader(date: ISODate): string {
   const weekday = WEEKDAYS[new Date(toUtcMs(date)).getUTCDay()];
@@ -101,7 +106,7 @@ export function formatDay(
   const daysAgo = daysBetween(date, today);
   if (daysAgo === 0) return capitalize ? 'Сегодня' : 'сегодня';
   if (daysAgo === 1) return capitalize ? 'Вчера' : 'вчера';
-  return parse(date).year === parse(today).year ? formatDayMonth(date) : formatFullDate(date);
+  return formatDate(date, today);
 }
 
 /** «Сегодня», «Вчера», «27 дек» или «27 дек 2025», если год не текущий. */

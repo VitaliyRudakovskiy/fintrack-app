@@ -6,6 +6,7 @@ import { getGoal, getGoalDeposits, type Goal } from '@/api/goals';
 import { queryKeys } from '@/api/keys';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useRetry } from '@/api/useRetry';
+import { ClosedGoal } from '@/components/goal/ClosedGoal';
 import { QuickDeposit } from '@/components/goal/QuickDeposit';
 import { RECENT, RecentDeposits } from '@/components/goal/RecentDeposits';
 import { useArchiveGoal } from '@/components/goal/useArchiveGoal';
@@ -19,6 +20,7 @@ import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
 import { Screen } from '@/components/ui/Screen';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { formatFullDate, toMinskDate } from '@/lib/dates';
 import { goalCaption, parseGoalId } from '@/lib/goals';
 import { spacing } from '@/theme/layout';
 
@@ -73,7 +75,9 @@ export default function GoalScreen() {
               <LoadError variant="inline" retrying={retrying} onRetry={retry} />
             </View>
           ) : null}
-          <View style={styles.summary}>{data ? <Summary goal={data} /> : <SummarySkeleton />}</View>
+          <View style={[styles.summary, archived && styles.closed]}>
+            {data ? <Summary goal={data} /> : <SummarySkeleton />}
+          </View>
           {data?.status === 'active' ? (
             <View style={styles.quick}>
               <QuickDeposit goalId={data.id} />
@@ -81,7 +85,11 @@ export default function GoalScreen() {
           ) : null}
         </MoneyLayer>
         <MoneyLayer tone="surface">
-          {archived || missing ? null : (
+          {missing ? null : archived ? (
+            <View style={styles.actions}>
+              <ClosedGoal goal={data} />
+            </View>
+          ) : (
             <View style={styles.actions}>
               <RecentDeposits goalId={id} deposits={recent} />
               {data ? (
@@ -122,11 +130,11 @@ function Summary({ goal }: { goal: Goal }) {
         {goal.name}
       </AppText>
       <AmountText variant="amountHero" minFontSize={HERO_MIN} color="on-goal" cents={cents} />
-      {archived ? null : (
-        <AppText variant="bodyText" color="on-goal-2">
-          {goalCaption(cents, goal.target_cents)}
-        </AppText>
-      )}
+      <AppText variant="bodyText" color="on-goal-2">
+        {archived
+          ? `Потрачено. Цель закрыта ${formatFullDate(toMinskDate(goal.archived_at ?? goal.updated_at))}`
+          : goalCaption(cents, goal.target_cents)}
+      </AppText>
     </>
   );
 }
@@ -151,6 +159,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing['space-24'],
     paddingBottom: spacing['space-24'],
     paddingHorizontal: spacing['space-20'],
+  },
+  closed: {
+    paddingBottom: spacing['space-32'],
   },
   quick: {
     paddingTop: spacing['space-8'],

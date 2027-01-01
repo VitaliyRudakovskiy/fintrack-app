@@ -34,6 +34,8 @@ const GOAL = {
   current_cents: 124000,
   status: 'active',
   archived_amount_cents: null,
+  archived_at: null,
+  created_at: '2026-06-03T10:00:00Z',
 } as Goal;
 const load = jest.mocked(getGoal);
 const AMOUNT = '1\u00A0240,00';
@@ -78,12 +80,13 @@ test('название, сумма, подпись; строка ведёт к �
   expect(jest.mocked(router.navigate).mock.calls).toEqual([['/goals/7/edit']]);
 });
 
-test('закрытая цель: итоговая сумма, без подписи и изменения', async () => {
+test('закрытая цель: итоговая сумма, без остатка и изменения', async () => {
   load.mockResolvedValue({
     ...GOAL,
     status: 'archived',
     current_cents: 0,
     archived_amount_cents: 310000,
+    archived_at: '2026-12-20T10:00:00Z',
   });
   const { container } = await show();
   expect(sees(container, '3\u00A0100,00')).toBe(true);
