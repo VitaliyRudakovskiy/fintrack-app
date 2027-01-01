@@ -3,6 +3,7 @@ import type { TestInstance } from 'test-renderer';
 
 import { STALE_TIME_MS } from '@/api/queryClient';
 import { getSummary, type Summary } from '@/api/reports';
+import { SLOW_AFTER_MS, trackRequest } from '@/api/slowRequests';
 import ReportScreen from '@/app/(tabs)/report';
 import { returnToScreen, useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
 import { byRole, byText, flatStyle, press } from '@/test-utils/render';
@@ -131,4 +132,17 @@ test('возврат на экран перечитывает только ус�
   await wait(1000);
   await returnToScreen();
   for (const request of loads) expect(request).toHaveBeenCalledTimes(2);
+});
+
+test('первый ответ задерживается: одно сообщение, при обновлении его нет', async () => {
+  const done = trackRequest();
+  const slow = deferred<never>();
+  load.mockReturnValueOnce(slow.promise);
+  const { container } = await renderScreen(<ReportScreen />);
+  await wait(SLOW_AFTER_MS);
+  expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(1);
+  await act(async () => slow.reject(new Error('нет сети')));
+  await wait(1);
+  expect(byRole(container, 'status')).toHaveLength(0);
+  await act(async () => done());
 });

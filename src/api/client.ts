@@ -1,3 +1,5 @@
+import { trackRequest } from './slowRequests';
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export type QueryValue = string | number | boolean | null | undefined;
@@ -182,6 +184,7 @@ export async function request<T = void>(
 
   const timer = setTimeout(() => stop(new NoResponseError('timeout', status)), REQUEST_TIMEOUT_MS);
   signal?.addEventListener('abort', onAbort);
+  const done = trackRequest();
 
   try {
     const response = await untilStopped(() => fetch(url, { ...init, signal: controller.signal }));
@@ -200,6 +203,7 @@ export async function request<T = void>(
     if (status === 401 && token && getToken?.() === token) notifyUnauthorized();
     throw new ApiError(status, code);
   } finally {
+    done();
     clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);
   }

@@ -4,9 +4,11 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import { login } from '@/api/auth';
 import { ApiError } from '@/api/client';
 import { useSession } from '@/api/session';
+import { useSlowRequest } from '@/api/slowRequests';
 import { FormContainer } from '@/components/auth/FormContainer';
 import { useRevealOnKeyboard } from '@/components/auth/useRevealOnKeyboard';
 import { useRestoreFocus } from '@/components/form/useRestoreFocus';
+import { WakingNotice } from '@/components/status/WakingNotice';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
@@ -36,6 +38,7 @@ export default function LoginScreen() {
   const visible = useRef<ComponentRef<typeof View>>(null);
   useRevealOnKeyboard(visible, error);
 
+  const waking = useSlowRequest() && loading;
   const filled = name.trim() !== '' && password !== '';
 
   const submit = async () => {
@@ -116,12 +119,12 @@ export default function LoginScreen() {
                   onSubmitEditing={submit}
                   disabled={loading}
                 />
-                {error ? (
-                  <View style={styles.error}>
-                    <ErrorBanner {...error} />
+                {error || waking ? (
+                  <View style={styles.notice}>
+                    {error ? <ErrorBanner {...error} /> : <WakingNotice />}
                   </View>
                 ) : null}
-                <View style={error ? styles.buttonAfterError : styles.button}>
+                <View style={error || waking ? styles.buttonAfterNotice : styles.button}>
                   <Button
                     title="Войти"
                     fullWidth
@@ -161,13 +164,13 @@ const styles = StyleSheet.create({
     gap: spacing['space-16'],
     marginTop: spacing['space-16'],
   },
-  error: {
+  notice: {
     paddingTop: spacing['space-16'],
   },
   button: {
     paddingVertical: spacing['space-20'],
   },
-  buttonAfterError: {
+  buttonAfterNotice: {
     paddingTop: spacing['space-16'],
     paddingBottom: spacing['space-20'],
   },

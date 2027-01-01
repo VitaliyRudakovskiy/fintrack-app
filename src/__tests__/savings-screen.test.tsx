@@ -6,6 +6,7 @@ import type { Deposit } from '@/api/deposits';
 import { queryKeys } from '@/api/keys';
 import { STALE_TIME_MS } from '@/api/queryClient';
 import { getSavings, getSavingsDeposits } from '@/api/savings';
+import { SLOW_AFTER_MS, trackRequest } from '@/api/slowRequests';
 import SavingsScreen from '@/app/(tabs)/savings';
 import { returnToScreen, useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
 import { byRole, byText, press } from '@/test-utils/render';
@@ -160,4 +161,17 @@ test('возврат на экран перечитывает только ус�
   await wait(1000);
   await returnToScreen();
   for (const request of loads) expect(request).toHaveBeenCalledTimes(2);
+});
+
+test('первый ответ задерживается: одно сообщение, при обновлении его нет', async () => {
+  const done = trackRequest();
+  const slow = deferred<never>();
+  loadDeposits.mockReturnValueOnce(slow.promise);
+  const { container } = await renderScreen(<SavingsScreen />);
+  await wait(SLOW_AFTER_MS);
+  expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(1);
+  await act(async () => slow.reject(new Error('нет сети')));
+  await wait(1);
+  expect(byRole(container, 'status')).toHaveLength(0);
+  await act(async () => done());
 });

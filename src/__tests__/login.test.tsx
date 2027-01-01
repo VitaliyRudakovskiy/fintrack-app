@@ -6,6 +6,7 @@ import { login, type LoginResponse, type Profile } from '@/api/auth';
 import { ApiError, NoResponseError } from '@/api/client';
 import { useSession } from '@/api/session';
 import LoginScreen from '@/app/(auth)/login';
+import { SLOW_AFTER_MS, trackRequest } from '@/api/slowRequests';
 import { useRevealOnKeyboard } from '@/components/auth/useRevealOnKeyboard';
 import { loginError } from '@/lib/loginError';
 import { byRole, byText, press, renderUI } from '@/test-utils/render';
@@ -56,6 +57,7 @@ async function open(name = 'anna', password = 'secret') {
   return container;
 }
 
+const WAKING = 'Сервер запускается, это займёт до минуты';
 const WRONG = 'Неверный логин или пароль';
 const LIMIT = 'Слишком много попыток. Подождите минуту';
 const OFFLINE = 'Нет связи с сервером. Проверьте интернет';
@@ -240,6 +242,23 @@ test('новая отправка убирает прежнюю ошибку с�
   sendLogin.mockReturnValueOnce(new Promise(() => {}));
   await press(button(container));
   expect(byRole(container, 'alert')).toHaveLength(0);
+});
+
+test('сервер долго молчит: сообщение над кнопкой, с ответом исчезает', async () => {
+  jest.useFakeTimers();
+  const done = trackRequest();
+  const answer = deferred<LoginResponse>();
+  sendLogin.mockReturnValueOnce(answer.promise);
+  const container = await open();
+  await act(async () => jest.advanceTimersByTime(SLOW_AFTER_MS));
+  expect(byText(container, WAKING)).toHaveLength(0);
+  await act(async () => button(container).props.onClick({ nativeEvent: {} }));
+  expect(byText(container, WAKING)).toHaveLength(1);
+  done();
+  await act(async () => answer.reject(new NoResponseError('network', null)));
+  expect(byText(container, WAKING)).toHaveLength(0);
+  expect(byText(container, OFFLINE)).toHaveLength(1);
+  jest.useRealTimers();
 });
 
 test('пароль и ошибка в консоль не попадают', async () => {

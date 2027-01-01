@@ -419,7 +419,8 @@ describe('очистка', () => {
     const remove = jest.spyOn(controller.signal, 'removeEventListener');
     const promise = request('GET', '/goals', { signal: controller.signal });
     const settled = track(promise);
-    expect(jest.getTimerCount()).toBe(1);
+    // Тайм-аут и признак медленного ответа.
+    expect(jest.getTimerCount()).toBe(2);
     act(controller);
     await flush();
     expect(settled).toHaveBeenCalledTimes(1);

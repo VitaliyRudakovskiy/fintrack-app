@@ -4,11 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { queryKeys } from '@/api/keys';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { getSummary, type Summary } from '@/api/reports';
+import { useSlowFirstLoad } from '@/api/slowRequests';
 import { useRetry } from '@/api/useRetry';
 import { TabScreen } from '@/components/navigation/TabScreen';
 import { TabTitle } from '@/components/navigation/TabTitle';
 import { PeriodChip } from '@/components/period/PeriodChip';
 import { BAR_GAP, BAR_HEIGHT, SummaryBars } from '@/components/report/SummaryBars';
+import { WakingNotice } from '@/components/status/WakingNotice';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { LoadError } from '@/components/ui/LoadError';
@@ -29,11 +31,17 @@ export default function ReportScreen() {
   });
   useRefreshOnFocus(KEYS);
   const { refreshing, onRefresh } = useRefreshByUser(KEYS);
+  const waking = useSlowFirstLoad([queryKeys.summary.range(from, to)]);
   const { retrying, retry } = useRetry(refetch);
   const failed = isError || retrying;
 
   return (
-    <TabScreen scroll refreshing={refreshing} onRefresh={onRefresh}>
+    <TabScreen
+      scroll
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      footer={waking ? <WakingNotice /> : undefined}
+    >
       <TabTitle right={<PeriodChip />}>Отчёт</TabTitle>
       {!data && failed ? (
         <LoadError variant="screen" retrying={retrying} onRetry={retry} />
