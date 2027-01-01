@@ -8,7 +8,7 @@ import { returnToScreen, useFocusEffectMock as mockFocusEffect } from '@/test-ut
 import { byRole, byText, flatStyle, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
-let mockPeriod = { from: '2026-12-01', to: '2026-12-31' };
+let mockPeriod = { from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' };
 jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => mockFocusEffect(effect),
   useIsFocused: () => true,
@@ -29,7 +29,7 @@ const TOTAL = '2\u00A0868,85';
 
 beforeEach(() => {
   jest.useFakeTimers();
-  mockPeriod = { from: '2026-12-01', to: '2026-12-31' };
+  mockPeriod = { from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' };
   load.mockReset().mockResolvedValue(summary(475000, 188115));
 });
 
@@ -39,7 +39,8 @@ afterEach(() => {
 
 const show = () => renderScreen(<ReportScreen />);
 const sees = (container: TestInstance, text: string) => byText(container, text).length > 0;
-const retry = (container: TestInstance) => press(byRole(container, 'button')[0]);
+const retry = (container: TestInstance) =>
+  press(byRole(container, 'button').find((node) => node.props.accessibilityLabel === 'Повторить')!);
 
 test('итог, полосы и пояснение за выбранный период', async () => {
   const { container } = await show();
@@ -98,7 +99,7 @@ test('загрузка, в том числе при смене периода: �
   const { container, rerender } = await show();
   const slow = deferred<Summary>();
   load.mockReturnValue(slow.promise);
-  mockPeriod = { from: '2026-11-01', to: '2026-11-30' };
+  mockPeriod = { from: '2026-11-01', to: '2026-11-30', label: 'Ноябрь' };
   await rerender(<ReportScreen />);
   expect(sees(container, TOTAL)).toBe(false);
   expect(byRole(container, 'progressbar')).toHaveLength(3);

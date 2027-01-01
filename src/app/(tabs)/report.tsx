@@ -7,6 +7,7 @@ import { getSummary, type Summary } from '@/api/reports';
 import { useRetry } from '@/api/useRetry';
 import { TabScreen } from '@/components/navigation/TabScreen';
 import { TabTitle } from '@/components/navigation/TabTitle';
+import { PeriodChip } from '@/components/period/PeriodChip';
 import { BAR_GAP, BAR_HEIGHT, SummaryBars } from '@/components/report/SummaryBars';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
@@ -33,7 +34,7 @@ export default function ReportScreen() {
 
   return (
     <TabScreen scroll refreshing={refreshing} onRefresh={onRefresh}>
-      <TabTitle>Отчёт</TabTitle>
+      <TabTitle right={<PeriodChip />}>Отчёт</TabTitle>
       {!data && failed ? (
         <LoadError variant="screen" retrying={retrying} onRetry={retry} />
       ) : (

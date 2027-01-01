@@ -29,7 +29,7 @@ jest.mock('@/components/ui/snackbarTiming', () =>
   jest.requireActual('@/components/ui/snackbarTiming.web'),
 );
 jest.mock('@/lib/firstFocus', () => ({ useFirstFocus: jest.fn() }));
-jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn(), useIsFocused: () => true }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));

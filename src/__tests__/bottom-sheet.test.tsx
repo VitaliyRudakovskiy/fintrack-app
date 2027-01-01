@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { act, type ComponentProps } from 'react';
 import { Text } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -12,6 +13,8 @@ jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual('react-native-reanimated');
   return { ...actual, __esModule: true, useReducedMotion: jest.fn(() => false) };
 });
+
+jest.mock('expo-router', () => ({ useIsFocused: jest.fn(() => true) }));
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: jest.fn(() => ({ top: 0, right: 0, bottom: 0, left: 0 })),
@@ -55,6 +58,17 @@ const shift = (container: TestInstance) =>
 test('закрытая ничего не рисует', async () => {
   const { container } = await renderUI(sheet({ visible: false }));
   expect(container.children).toHaveLength(0);
+});
+
+test('уход с экрана просит закрыть открытую панель один раз', async () => {
+  const { rerender } = await renderUI(sheet());
+  expect(onClose).not.toHaveBeenCalled();
+  jest.mocked(useIsFocused).mockReturnValue(false);
+  await rerender(sheet());
+  await rerender(sheet());
+  await rerender(sheet({ visible: false }));
+  jest.mocked(useIsFocused).mockReturnValue(true);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 test('заголовок, содержимое и footer на месте, footer вне прокрутки', async () => {

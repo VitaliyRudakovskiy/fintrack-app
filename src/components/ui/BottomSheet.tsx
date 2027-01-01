@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -38,7 +39,7 @@ const CLOSE_VELOCITY = 0.5;
 type BottomSheetProps = {
   /** После false панель ещё уезжает: содержимое не менять и не убирать до конца закрытия. */
   visible: boolean;
-  /** Просьба закрыть: панель уходит, когда visible станет false. */
+  /** Просьба закрыть, в том числе при уходе с экрана: панель уходит, когда visible станет false. */
   onClose: () => void;
   title: string;
   children: ReactNode;
@@ -65,6 +66,12 @@ function Sheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
+  const focused = useIsFocused();
+
+  // Вкладка остаётся смонтированной, и панель висела бы над другим разделом.
+  useEffect(() => {
+    if (!focused && visible) onClose();
+  }, [focused, visible, onClose]);
 
   /** 0: панель за нижним краем, 1: открыта. */
   const progress = useSharedValue(reduced ? 1 : 0);

@@ -33,7 +33,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
 jest.mock('@/lib/period', () => ({
-  usePeriod: () => ({ from: '2026-12-01', to: '2026-12-31' }),
+  usePeriod: () => ({ from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' }),
 }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 jest.mock('@/api/profiles', () => ({ getProfiles: jest.fn() }));
@@ -111,7 +111,9 @@ test('дни, итоги и подписи строк; строки не наж�
   ]) {
     expect([text, sees(container, text)]).toEqual([text, true]);
   }
-  expect(byRole(container, 'button')).toHaveLength(0);
+  expect(byRole(container, 'button').map((node) => node.props.accessibilityLabel)).toEqual([
+    'Декабрь',
+  ]);
   expect(load.mock.calls[0][0]).toEqual({
     from: '2026-12-01',
     to: '2026-12-31',
