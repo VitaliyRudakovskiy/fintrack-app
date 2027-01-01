@@ -45,6 +45,7 @@ jest.mock('expo-router', () => {
     ThemeProvider: actual.ThemeProvider,
     DarkTheme: actual.DarkTheme,
     DefaultTheme: actual.DefaultTheme,
+    usePathname: () => '/',
     Stack: Object.assign(MockStack, { Screen: () => null, Protected: () => null }),
   };
 });

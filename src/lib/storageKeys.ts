@@ -1,10 +1,18 @@
 export const STORAGE_KEYS = {
   token: 'fintrack.token',
   theme: 'fintrack.theme',
+  /** Прежнее общее место: записи отсюда переезжают в место своего профиля. */
   pendingOperation: 'fintrack.pendingOperation',
 } as const;
 
-export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
+type FixedKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
+
+export type StorageKey = FixedKey | `${typeof STORAGE_KEYS.pendingOperation}.${number}`;
+
+/** У каждого профиля своё место: на одном устройстве входят оба. */
+export function pendingOperationKey(profileId: number): StorageKey {
+  return `${STORAGE_KEYS.pendingOperation}.${profileId}`;
+}
 
 /** `ok: false` — хранилище недоступно; `value: null` — ключа нет. */
 export type ReadResult = { ok: true; value: string | null } | { ok: false };

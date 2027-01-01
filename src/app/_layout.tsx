@@ -13,6 +13,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { queryClient } from '@/api/queryClient';
 import { SessionProvider, useSession } from '@/api/session';
+import { PendingOperationGate } from '@/components/operation/PendingOperationGate';
 import { SnackbarProvider, useSnackbar } from '@/components/ui/Snackbar';
 import { setupAppFocus } from '@/lib/appFocus';
 import { FontsLoadedContext, fontMap } from '@/theme/fonts';
@@ -105,6 +106,7 @@ function RootNavigator() {
             </Stack.Protected>
             <Stack.Screen name="dev/components" />
           </Stack>
+          {signedIn ? <PendingOperationGate /> : null}
         </SnackbarProvider>
       </NavigationThemeProvider>
     </FontsLoadedContext>

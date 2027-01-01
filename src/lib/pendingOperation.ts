@@ -1,8 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 
 import { isPendingOperation, type PendingOperation } from './pendingOperationStorage';
-import { removeItem, setItem } from './storage';
-import { STORAGE_KEYS } from './storageKeys';
+import { setItem } from './storage';
+import { pendingOperationKey } from './storageKeys';
 
 // Сервер помнит ключ 48 часов, потом повтор спишет деньги снова. Час оставлен на запас.
 export const MAX_AGE_MS = 47 * 60 * 60 * 1000;
@@ -16,8 +16,7 @@ export type MoneyInput<K extends MoneyKind> = Omit<
 >;
 
 export type SaveResult =
-  | { ok: true; operation: PendingOperation }
-  | { ok: false; reason: 'key' | 'invalid' | 'storage' };
+  { ok: true; operation: PendingOperation } | { ok: false; reason: 'key' | 'invalid' | 'storage' };
 
 /** Запись из будущего тоже устарела: часы переводили, и её настоящий возраст неизвестен. */
 export function isExpired(createdAt: number, now = Date.now()): boolean {
@@ -44,7 +43,7 @@ function serialize(value: object): { text: string; operation: PendingOperation }
 }
 
 /**
- * Сохраняет операцию до отправки, заменяя прежнюю запись. Отправлять нужно возвращённую
+ * Сохраняет операцию до отправки, заменяя прежнюю запись этого профиля. Отправлять нужно возвращённую
  * operation: она разобрана из записанной строки, поэтому повтор уйдёт с тем же телом.
  */
 export async function savePendingOperation<K extends MoneyKind>(
@@ -58,11 +57,6 @@ export async function savePendingOperation<K extends MoneyKind>(
   const saved = serialize({ ...input, kind, key, profileId, createdAt: Date.now() });
   if (!saved) return { ok: false, reason: 'invalid' };
 
-  const stored = await setItem(STORAGE_KEYS.pendingOperation, saved.text);
+  const stored = await setItem(pendingOperationKey(profileId), saved.text);
   return stored ? { ok: true, operation: saved.operation } : { ok: false, reason: 'storage' };
-}
-
-/** false — запись не удалена. */
-export function removePendingOperation(): Promise<boolean> {
-  return removeItem(STORAGE_KEYS.pendingOperation);
 }

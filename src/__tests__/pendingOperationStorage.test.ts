@@ -1,7 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 
-import { readPendingOperation, type PendingOperation } from '@/lib/pendingOperationStorage';
-import { STORAGE_KEYS } from '@/lib/storageKeys';
+import {
+  readPendingOperation,
+  removePendingOperation,
+  type PendingOperation,
+} from '@/lib/pendingOperationStorage';
+import { pendingOperationKey, STORAGE_KEYS } from '@/lib/storageKeys';
 
 jest.mock('expo-secure-store', () => ({
   getItemAsync: jest.fn(),
@@ -11,7 +15,9 @@ jest.mock('expo-secure-store', () => ({
 
 const SECRET = 'SECRET-SENTINEL';
 const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
-const KEY = STORAGE_KEYS.pendingOperation;
+const KEY = pendingOperationKey(1);
+const KEY2 = pendingOperationKey(2);
+const COMMON = STORAGE_KEYS.pendingOperation;
 
 const secureStore = jest.mocked(SecureStore);
 
@@ -22,6 +28,9 @@ beforeEach(() => {
   entries = new Map();
   secureStore.getItemAsync.mockReset();
   secureStore.deleteItemAsync.mockReset();
+  secureStore.setItemAsync.mockReset().mockImplementation(async (key, value) => {
+    entries.set(key, value);
+  });
   secureStore.getItemAsync.mockImplementation(async (key) => entries.get(key) ?? null);
   secureStore.deleteItemAsync.mockImplementation(async (key) => {
     entries.delete(key);
@@ -90,20 +99,20 @@ function withBody(operation: { body: object }, changes: object) {
 
 async function expectDamaged(raw: string) {
   entries.set(KEY, raw);
-  expect(await readPendingOperation()).toEqual({ status: 'damaged' });
+  expect(await readPendingOperation(1)).toEqual({ status: 'damaged' });
   expect(entries.has(KEY)).toBe(false);
-  expect(await readPendingOperation()).toEqual({ status: 'empty' });
+  expect(await readPendingOperation(1)).toEqual({ status: 'empty' });
 }
 
 it('ключа нет', async () => {
-  expect(await readPendingOperation()).toEqual({ status: 'empty' });
+  expect(await readPendingOperation(1)).toEqual({ status: 'empty' });
   expect(secureStore.deleteItemAsync).not.toHaveBeenCalled();
 });
 
 it('чтение бросило', async () => {
   entries.set(KEY, JSON.stringify(transaction));
   secureStore.getItemAsync.mockRejectedValue(new Error(SECRET));
-  expect(await readPendingOperation()).toEqual({ status: 'unavailable' });
+  expect(await readPendingOperation(1)).toEqual({ status: 'unavailable' });
   expect(secureStore.deleteItemAsync).not.toHaveBeenCalled();
 });
 
@@ -125,7 +134,7 @@ describe('верная запись', () => {
     const raw = JSON.stringify(operation);
     entries.set(KEY, raw);
 
-    const result = await readPendingOperation();
+    const result = await readPendingOperation(1);
 
     expect(result).toEqual({ status: 'ok', operation });
     // Порядок полей тоже важен: повтор уходит с тем же телом.
@@ -195,6 +204,133 @@ describe('повреждённая запись удаляется', () => {
 it('удаление повреждённой записи не удалось', async () => {
   entries.set(KEY, SECRET);
   secureStore.deleteItemAsync.mockRejectedValue(new Error(SECRET));
-  expect(await readPendingOperation()).toEqual({ status: 'damaged' });
+  expect(await readPendingOperation(1)).toEqual({ status: 'damaged' });
   expect(entries.get(KEY)).toBe(SECRET);
+});
+
+describe('перенос из прежнего общего места', () => {
+  const raw = JSON.stringify(transaction);
+  const ok = { status: 'ok', operation: transaction };
+  const fail = () => Promise.reject(new Error(SECRET));
+
+  it('сначала записана новая, потом удалена старая; второй раз не переносится', async () => {
+    entries.set(COMMON, raw);
+    secureStore.deleteItemAsync.mockImplementationOnce(async (key) => {
+      expect([key, entries.get(KEY)]).toEqual([COMMON, raw]);
+      entries.delete(key);
+    });
+    expect(await readPendingOperation(1)).toEqual(ok);
+    expect(await readPendingOperation(1)).toEqual(ok);
+    expect([...entries]).toEqual([[KEY, raw]]);
+    expect(secureStore.setItemAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('одновременные чтения переносят один раз', async () => {
+    entries.set(COMMON, raw);
+    const reads = [readPendingOperation(1), readPendingOperation(1)];
+    expect(await Promise.all(reads)).toEqual([ok, ok]);
+    expect(secureStore.setItemAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('чужая запись ждёт хозяина и своей не мешает', async () => {
+    entries.set(COMMON, raw);
+    const own = JSON.stringify({ ...savingsSpend, profileId: 2 });
+    expect(await readPendingOperation(2)).toEqual({ status: 'empty' });
+    entries.set(KEY2, own);
+    expect(await readPendingOperation(2)).toMatchObject({ operation: { profileId: 2 } });
+    expect(await removePendingOperation(2)).toBe(true);
+    expect([...entries]).toEqual([[COMMON, raw]]);
+    expect(await readPendingOperation(1)).toEqual(ok);
+  });
+
+  it('повреждённая общая запись удаляется, своя читается', async () => {
+    entries.set(COMMON, '{');
+    entries.set(KEY, raw);
+    expect(await readPendingOperation(1)).toEqual(ok);
+    expect([...entries]).toEqual([[KEY, raw]]);
+  });
+
+  it('повреждённую свою запись заменяет общая', async () => {
+    entries.set(COMMON, raw);
+    entries.set(KEY, '{');
+    expect(await readPendingOperation(1)).toEqual(ok);
+    expect([...entries]).toEqual([[KEY, raw]]);
+  });
+
+  it('в своём месте другая операция: сначала она, потом общая', async () => {
+    const other = { ...savingsSpend, key: '11111111-1111-4111-8111-111111111111' };
+    entries.set(COMMON, raw);
+    entries.set(KEY, JSON.stringify(other));
+    expect(await readPendingOperation(1)).toEqual({ status: 'ok', operation: other });
+    expect(entries.get(COMMON)).toBe(raw);
+    expect(await removePendingOperation(1, other.key)).toBe(true);
+    expect(await readPendingOperation(1)).toEqual(ok);
+  });
+
+  describe('сбой хранилища', () => {
+    beforeEach(() => entries.set(COMMON, raw));
+    afterEach(async () => {
+      // Сбой прошёл: запись на месте.
+      expect(await readPendingOperation(1)).toEqual(ok);
+      expect([...entries]).toEqual([[KEY, raw]]);
+    });
+
+    it('чтение общего места', async () => {
+      secureStore.getItemAsync.mockImplementationOnce(fail);
+      expect(await readPendingOperation(1)).toEqual({ status: 'unavailable' });
+    });
+
+    it('чтение своего места', async () => {
+      secureStore.getItemAsync.mockImplementationOnce(async () => raw).mockImplementationOnce(fail);
+      expect(await readPendingOperation(1)).toEqual({ status: 'unavailable' });
+      expect(secureStore.setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it('запись в своё место', async () => {
+      secureStore.setItemAsync.mockImplementationOnce(fail);
+      expect(await readPendingOperation(1)).toEqual({ status: 'unavailable' });
+      expect([...entries]).toEqual([[COMMON, raw]]);
+    });
+
+    it('удаление из общего места', async () => {
+      secureStore.deleteItemAsync.mockImplementationOnce(fail);
+      expect(await readPendingOperation(1)).toEqual(ok);
+      expect([...entries.keys()]).toEqual([COMMON, KEY]);
+    });
+  });
+});
+
+describe('удаление', () => {
+  const raw = JSON.stringify(transaction);
+
+  it('убирает операцию из обоих мест, другую операцию оставляет', async () => {
+    entries.set(COMMON, raw);
+    entries.set(KEY, raw);
+    expect(await removePendingOperation(1, '11111111-1111-4111-8111-111111111111')).toBe(true);
+    expect(entries.size).toBe(2);
+    expect(await removePendingOperation(1, base.key)).toBe(true);
+    expect(entries.size).toBe(0);
+  });
+
+  it('из общего места не удалилась: своя остаётся, чтобы попробовать ещё раз', async () => {
+    entries.set(COMMON, raw);
+    entries.set(KEY, raw);
+    secureStore.deleteItemAsync.mockRejectedValueOnce(new Error(SECRET));
+    expect(await removePendingOperation(1)).toBe(false);
+    expect(entries.size).toBe(2);
+  });
+
+  it('хранилище не читается', async () => {
+    entries.set(KEY, raw);
+    secureStore.getItemAsync.mockRejectedValueOnce(new Error(SECRET));
+    expect(await removePendingOperation(1)).toBe(false);
+  });
+
+  it('ждёт начатый перенос: удалённое не возвращается', async () => {
+    entries.set(COMMON, raw);
+    const moving = readPendingOperation(1);
+    expect(await removePendingOperation(1)).toBe(true);
+    await moving;
+    expect(entries.size).toBe(0);
+  });
 });

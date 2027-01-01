@@ -1,6 +1,6 @@
 import { monthRange } from './dates';
-import { getItem, removeItem } from './storage';
-import { STORAGE_KEYS } from './storageKeys';
+import { getItem, removeItem, setItem } from './storage';
+import { pendingOperationKey, STORAGE_KEYS, type StorageKey } from './storageKeys';
 
 type Note = { note?: string };
 
@@ -91,15 +91,78 @@ function parseOperation(text: string): PendingOperation | null {
   }
 }
 
-/** Незавершённая операция из хранилища. Повреждённая запись удаляется. */
-export async function readPendingOperation(): Promise<PendingRead> {
-  const stored = await getItem(STORAGE_KEYS.pendingOperation);
+const COMMON = STORAGE_KEYS.pendingOperation;
+
+async function readAt(place: StorageKey): Promise<PendingRead> {
+  const stored = await getItem(place);
   if (!stored.ok) return { status: 'unavailable' };
   if (stored.value === null) return { status: 'empty' };
-
   const operation = parseOperation(stored.value);
-  if (operation) return { status: 'ok', operation };
+  return operation ? { status: 'ok', operation } : { status: 'damaged' };
+}
 
-  await removeItem(STORAGE_KEYS.pendingOperation);
+/** Повреждённая запись удаляется. */
+async function readOwn(profileId: number): Promise<PendingRead> {
+  const place = pendingOperationKey(profileId);
+  const read = await readAt(place);
+  const damaged =
+    read.status === 'damaged' || (read.status === 'ok' && read.operation.profileId !== profileId);
+  if (!damaged) return read;
+  await removeItem(place);
   return { status: 'damaged' };
+}
+
+/**
+ * Переносит запись профиля из прежнего общего места. Старая удаляется, только когда новая уже
+ * записана: сбой на любом шаге её не теряет. Запись другого профиля ждёт своего хозяина.
+ */
+async function moveFromCommon(profileId: number): Promise<PendingRead> {
+  const common = await readAt(COMMON);
+  if (common.status === 'unavailable') return common;
+  if (common.status === 'damaged') await removeItem(COMMON);
+
+  const own = await readOwn(profileId);
+  if (common.status !== 'ok' || common.operation.profileId !== profileId) return own;
+  if (own.status === 'unavailable') return own;
+  if (own.status === 'ok') {
+    // Другая операция останется в общем месте, пока не завершится эта.
+    if (own.operation.key === common.operation.key) await removeItem(COMMON);
+    return own;
+  }
+
+  const text = JSON.stringify(common.operation);
+  // Без своего места её нечем запереть от новой отправки.
+  if (!(await setItem(pendingOperationKey(profileId), text))) return { status: 'unavailable' };
+  await removeItem(COMMON);
+  return common;
+}
+
+const moves = new Map<number, Promise<PendingRead>>();
+
+/** Незавершённая операция профиля. Одновременные вызовы делят один перенос. */
+export function readPendingOperation(profileId: number): Promise<PendingRead> {
+  const running = moves.get(profileId);
+  if (running) return running;
+  const move = moveFromCommon(profileId).finally(() => moves.delete(profileId));
+  moves.set(profileId, move);
+  return move;
+}
+
+/**
+ * Удаляет запись профиля; с key только эту операцию: другая вкладка могла уже сохранить свою.
+ * Записи других профилей не трогает. false — запись осталась.
+ */
+export async function removePendingOperation(profileId: number, key?: string): Promise<boolean> {
+  // Начатый перенос вернул бы удалённое.
+  await moves.get(profileId);
+  // Общее место первым: оставшись там, запись вернулась бы при следующем чтении.
+  for (const place of [COMMON, pendingOperationKey(profileId)]) {
+    const read = await readAt(place);
+    if (read.status === 'unavailable') return false;
+    if (read.status !== 'ok') continue;
+    const { operation } = read;
+    if (operation.profileId !== profileId || (key && operation.key !== key)) continue;
+    if (!(await removeItem(place))) return false;
+  }
+  return true;
 }

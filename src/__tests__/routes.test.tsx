@@ -12,7 +12,7 @@ import ReportScreen from '@/app/(tabs)/report';
 import ClosedGoalsScreen from '@/app/goals/closed';
 import { useSnackbar } from '@/components/ui/Snackbar';
 import { getItem } from '@/lib/storage';
-import { STORAGE_KEYS } from '@/lib/storageKeys';
+import { pendingOperationKey, STORAGE_KEYS } from '@/lib/storageKeys';
 import { byRole, flatStyle, press } from '@/test-utils/render';
 
 jest.mock('@/lib/storage', () => ({
@@ -89,6 +89,9 @@ async function open(location: string) {
   root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });
   await act(async () => root.render(<ExpoRoot context={context} location={location} />));
 }
+
+/** Ответы доходят до экранов через таймер. */
+const settled = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
 
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -267,8 +270,10 @@ test('нет ответа: «Назад» спрашивает, «Открыть
       node.children.includes('Расход мог записаться'),
     );
 
+  // Форму с прерванной операцией открывает сам запуск.
   await open('/');
-  await press(find('button', 'Записать операцию'));
+  await settled();
+  expect(nested()).toHaveLength(1);
   expect(find('button', 'Повторить')).toBeDefined();
   await goBack();
   expect(asks()).toBe(true);
@@ -289,6 +294,27 @@ test('нет ответа: «Назад» спрашивает, «Открыть
   expect(title()).toEqual(['Операции', '20 марта 2025']);
   expect(from.at(-1)).toBe('2025-03-01');
   expect(find('button', 'Кафе, минус 5 рублей')).toBeDefined();
+  expect(mockRequest.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
+});
+
+test('повторный вход после конца сеанса открывает прерванную операцию', async () => {
+  const me = { id: 1, name: 'Анна', color: '#8A3B5C', balance_cents: 100, salary_dates: [] };
+  const spend = { amount_cents: 500, category_id: 1, date: '2026-12-29' };
+  const key = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const pending = { kind: 'savingsSpend', key, profileId: 1, createdAt: Date.now(), body: spend };
+  jest.mocked(getItem).mockImplementation(async (place) => {
+    if (place === STORAGE_KEYS.token) return { ok: true, value: token };
+    return { ok: true, value: place === pendingOperationKey(1) ? JSON.stringify(pending) : null };
+  });
+  await open('/goals/closed');
+  const session = onSession.mock.lastCall![0];
+  await act(async () => session.signOut());
+  expect(title()).toEqual(['Вход']);
+  await act(async () => session.signIn('token-2', me as never));
+  await settled();
+  expect(nested()).toHaveLength(1);
+  expect(title()).toEqual(['Из копилки']);
+  expect(find('button', 'Повторить')).toBeDefined();
   expect(mockRequest.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
 });
 

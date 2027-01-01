@@ -5,13 +5,12 @@ import {
   CLOCK_SKEW_MS,
   isExpired,
   MAX_AGE_MS,
-  removePendingOperation,
   savePendingOperation,
   type MoneyInput,
   type MoneyKind,
 } from '@/lib/pendingOperation';
-import { readPendingOperation } from '@/lib/pendingOperationStorage';
-import { STORAGE_KEYS } from '@/lib/storageKeys';
+import { readPendingOperation, removePendingOperation } from '@/lib/pendingOperationStorage';
+import { pendingOperationKey } from '@/lib/storageKeys';
 
 jest.mock('expo-crypto', () => ({ randomUUID: jest.fn() }));
 jest.mock('expo-secure-store', () => ({
@@ -24,7 +23,7 @@ const HOUR = 60 * 60 * 1000;
 const NOW = 1798718400000;
 const UUID = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
 const SECRET = 'SECRET-SENTINEL';
-const KEY = STORAGE_KEYS.pendingOperation;
+const KEY = pendingOperationKey(1);
 const CONSOLE_METHODS = ['log', 'info', 'warn', 'error', 'debug'] as const;
 
 const secureStore = jest.mocked(SecureStore);
@@ -81,7 +80,10 @@ describe('savePendingOperation', () => {
     ['transaction', { body: { ...dated, type: 'expense' } }],
     ['savingsSpend', { body: dated }],
     ['savingsDeposit', { body: { amount_cents: 1 } }],
-    ['goalDeposit', { goalId: 7, body: { amount_cents: 1, note: '' } } as MoneyInput<'goalDeposit'>],
+    [
+      'goalDeposit',
+      { goalId: 7, body: { amount_cents: 1, note: '' } } as MoneyInput<'goalDeposit'>,
+    ],
     ['openingBalance', { body: { amount_cents: 1 } }],
   ])('%s: возвращает ровно то, что записано', async (kind, input) => {
     const result = await savePendingOperation(kind, 1, input);
@@ -90,7 +92,7 @@ describe('savePendingOperation', () => {
     expect(result).toEqual({ ok: true, operation });
     expect(JSON.parse(entries.get(KEY) ?? '')).toEqual(operation);
     expect(JSON.stringify(result.ok && result.operation)).toBe(entries.get(KEY));
-    expect(await readPendingOperation()).toEqual({ status: 'ok', operation });
+    expect(await readPendingOperation(1)).toEqual({ status: 'ok', operation });
   });
 
   test('undefined в теле пропадает и из записи, и из возвращённой операции', async () => {
@@ -120,9 +122,10 @@ describe('savePendingOperation', () => {
     randomUUID.mockImplementation(() => {
       throw new TypeError(SECRET);
     });
-    expect(
-      await savePendingOperation('openingBalance', 1, { body: { amount_cents: 1 } }),
-    ).toEqual({ ok: false, reason: 'key' });
+    expect(await savePendingOperation('openingBalance', 1, { body: { amount_cents: 1 } })).toEqual({
+      ok: false,
+      reason: 'key',
+    });
     expect(entries.get(KEY)).toBe('old');
   });
 
@@ -145,17 +148,27 @@ describe('savePendingOperation', () => {
 
   test('хранилище не записало: причина storage', async () => {
     secureStore.setItemAsync.mockRejectedValue(new Error(SECRET));
-    expect(
-      await savePendingOperation('openingBalance', 1, { body: { amount_cents: 1 } }),
-    ).toEqual({ ok: false, reason: 'storage' });
+    expect(await savePendingOperation('openingBalance', 1, { body: { amount_cents: 1 } })).toEqual({
+      ok: false,
+      reason: 'storage',
+    });
   });
 });
 
 test('removePendingOperation сообщает, удалена ли запись', async () => {
-  entries.set(KEY, 'x');
+  entries.set(
+    KEY,
+    JSON.stringify({
+      kind: 'openingBalance',
+      key: UUID,
+      profileId: 1,
+      createdAt: NOW,
+      body: { amount_cents: 1 },
+    }),
+  );
   secureStore.deleteItemAsync.mockRejectedValueOnce(new Error(SECRET));
-  expect(await removePendingOperation()).toBe(false);
+  expect(await removePendingOperation(1)).toBe(false);
   expect(entries.has(KEY)).toBe(true);
-  expect(await removePendingOperation()).toBe(true);
+  expect(await removePendingOperation(1)).toBe(true);
   expect(entries.has(KEY)).toBe(false);
 });
