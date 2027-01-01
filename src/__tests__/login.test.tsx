@@ -7,6 +7,7 @@ import { ApiError, NoResponseError } from '@/api/client';
 import { useSession } from '@/api/session';
 import LoginScreen from '@/app/(auth)/login';
 import { useRevealOnKeyboard } from '@/components/auth/useRevealOnKeyboard';
+import { loginError } from '@/lib/loginError';
 import { byRole, byText, press, renderUI } from '@/test-utils/render';
 
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
@@ -23,13 +24,15 @@ const RESPONSE: LoginResponse = { token: 'token-1', profile: { id: 1 } as Profil
 
 beforeEach(() => {
   jest.clearAllMocks();
+  isFocused.mockReset().mockReturnValue(false);
   sendLogin.mockResolvedValue(RESPONSE);
   signIn.mockResolvedValue(undefined);
   jest.mocked(useSession).mockReturnValue({ status: 'signedOut', signIn, signOut: jest.fn() });
 });
 
 const field = (container: TestInstance, label: string) =>
-  container.queryAll((node) => 'onChangeText' in node.props || 'secureTextEntry' in node.props)
+  container
+    .queryAll((node) => 'onChangeText' in node.props || 'secureTextEntry' in node.props)
     .find((node) => node.props['aria-label'] === label || node.props.accessibilityLabel === label)!;
 const button = (container: TestInstance) =>
   byRole(container, 'button').find((node) => byText(node, 'Войти').length > 0)!;
@@ -52,6 +55,16 @@ async function open(name = 'anna', password = 'secret') {
   if (password) await type(container, 'Пароль', password);
   return container;
 }
+
+const WRONG = 'Неверный логин или пароль';
+const LIMIT = 'Слишком много попыток. Подождите минуту';
+const OFFLINE = 'Нет связи с сервером. Проверьте интернет';
+const OTHER = 'Не удалось войти. Попробуйте ещё раз';
+
+const { focus, isFocused } = TextInput.prototype as unknown as Record<string, jest.Mock>;
+/** Поля, которые получали фокус. */
+const focused = () =>
+  focus.mock.contexts.map((node) => (node as TestInstance).props.autoComplete as string);
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -90,11 +103,18 @@ test('тексты из макета, поля пустые', async () => {
   });
 });
 
-test('над клавиатурой держится обёртка кнопки', async () => {
-  await open();
-  expect(jest.mocked(useRevealOnKeyboard).mock.lastCall?.[0].current).toMatchObject({
-    props: { testID: 'login-submit' },
-  });
+test('над клавиатурой держатся пароль, ошибка и кнопка', async () => {
+  sendLogin.mockRejectedValue(new ApiError(401, 'unauthorized'));
+  const container = await open();
+  await press(button(container));
+  const [target, error] = jest.mocked(useRevealOnKeyboard).mock.lastCall!;
+  const [visible] = container.queryAll((node) => node.props.testID === 'login-visible');
+  expect(target.current).toMatchObject({ props: { testID: 'login-visible' } });
+  expect(error).not.toBeNull();
+  expect(field(visible, 'Логин')).toBeUndefined();
+  expect(field(visible, 'Пароль')).toBeDefined();
+  expect(byText(visible, WRONG)).toHaveLength(1);
+  expect(button(visible)).toBeDefined();
 });
 
 test.each([
@@ -154,10 +174,87 @@ test('повторное нажатие второго запроса не да�
 });
 
 test.each([
-  ['неверный пароль', new ApiError(401, 'unauthorized')],
-  ['нет сети', new NoResponseError('network', null)],
-])('%s: значения на месте, можно повторить', async (_name, error) => {
-  sendLogin.mockRejectedValueOnce(error);
+  [WRONG, 'warning-circle', new ApiError(401, 'unauthorized')],
+  [LIMIT, 'warning-circle', new ApiError(429, 'too_many_requests')],
+  [LIMIT, 'warning-circle', new NoResponseError('bad_response', 429)],
+  [OFFLINE, 'wifi-slash', new NoResponseError('network', null)],
+  [OFFLINE, 'wifi-slash', new NoResponseError('timeout', null)],
+  [OTHER, 'warning-circle', new NoResponseError('bad_response', 502)],
+  [OTHER, 'warning-circle', new NoResponseError('bad_response', 401)],
+  [OTHER, 'warning-circle', new ApiError(500, 'internal_error')],
+  [OTHER, 'warning-circle', new Error('EXPO_PUBLIC_API_URL is not set')],
+])('«%s», значок %s: %s', (message, icon, error) => {
+  expect(loginError(error)).toEqual({ message, icon });
+});
+
+test('неверный пароль: логин на месте, пароль пуст и в фокусе, ошибка видна', async () => {
+  const answer = deferred<LoginResponse>();
+  sendLogin.mockReturnValueOnce(answer.promise);
+  const container = await open('anna', 'wrong');
+  await press(button(container));
+  focus.mockClear();
+  await act(async () => answer.reject(new ApiError(401, 'unauthorized')));
+  expect(field(container, 'Логин').props).toMatchObject({ value: 'anna', editable: true });
+  expect(field(container, 'Пароль').props).toMatchObject({ value: '', editable: true });
+  expect(focused()).toEqual(['current-password']);
+  expect(byText(container, WRONG)).toHaveLength(1);
+  expect(isDisabled(container)).toBe(true);
+  expect(signIn).not.toHaveBeenCalled();
+});
+
+test.each(['username', 'current-password', null])(
+  'другая ошибка: фокус возвращается туда, где был (%s)',
+  async (name) => {
+    const answer = deferred<LoginResponse>();
+    sendLogin.mockReturnValueOnce(answer.promise);
+    const container = await open();
+    isFocused.mockImplementation(function (this: TestInstance) {
+      return this.props.autoComplete === name;
+    });
+    // Обработчик возвращает промис отправки: act ждал бы ответа.
+    await act(async () => {
+      field(container, 'Пароль').props.onSubmitEditing({ nativeEvent: {} });
+    });
+    // В неактивном поле фокуса уже нет.
+    isFocused.mockReturnValue(false);
+    focus.mockClear();
+    await act(async () => answer.reject(new NoResponseError('network', null)));
+    expect(focused()).toEqual(name ? [name] : []);
+  },
+);
+
+test.each(['Логин', 'Пароль'])('ввод в поле «%s» убирает ошибку', async (label) => {
+  sendLogin.mockRejectedValueOnce(new ApiError(401, 'unauthorized'));
+  const container = await open();
+  await press(button(container));
+  expect(byRole(container, 'alert')).toHaveLength(1);
+  await type(container, label, 'a');
+  expect(byRole(container, 'alert')).toHaveLength(0);
+});
+
+test('новая отправка убирает прежнюю ошибку сразу', async () => {
+  sendLogin.mockRejectedValueOnce(new NoResponseError('network', null));
+  const container = await open();
+  await press(button(container));
+  expect(byText(container, OFFLINE)).toHaveLength(1);
+  sendLogin.mockReturnValueOnce(new Promise(() => {}));
+  await press(button(container));
+  expect(byRole(container, 'alert')).toHaveLength(0);
+});
+
+test('пароль и ошибка в консоль не попадают', async () => {
+  const methods = ['log', 'info', 'debug', 'warn', 'error'] as const;
+  const spies = methods.map((name) => jest.spyOn(console, name).mockImplementation(() => {}));
+  sendLogin.mockRejectedValueOnce(new ApiError(401, 'unauthorized'));
+  const container = await open('anna', 'wrong-secret');
+  await press(button(container));
+  const printed = spies.flatMap((spy) => spy.mock.calls);
+  spies.forEach((spy) => spy.mockRestore());
+  expect(printed).toEqual([]);
+});
+
+test('нет сети: значения на месте, можно повторить', async () => {
+  sendLogin.mockRejectedValueOnce(new NoResponseError('network', null));
   const container = await open('anna', 'wrong');
   await press(button(container));
   expect(signIn).not.toHaveBeenCalled();

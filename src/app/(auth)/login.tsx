@@ -2,14 +2,18 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { login } from '@/api/auth';
+import { ApiError } from '@/api/client';
 import { useSession } from '@/api/session';
 import { FormContainer } from '@/components/auth/FormContainer';
 import { useRevealOnKeyboard } from '@/components/auth/useRevealOnKeyboard';
+import { useRestoreFocus } from '@/components/form/useRestoreFocus';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
 import { Screen } from '@/components/ui/Screen';
 import { TextField } from '@/components/ui/TextField';
+import { loginError, type LoginError } from '@/lib/loginError';
 import { spacing } from '@/theme/layout';
 
 const TOP = 80;
@@ -23,25 +27,34 @@ export default function LoginScreen() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<LoginError | null>(null);
   // Второе нажатие может прийти раньше перерисовки.
   const sending = useRef(false);
+  const nameField = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
-  const button = useRef<ComponentRef<typeof View>>(null);
-  useRevealOnKeyboard(button);
+  const { remember, moveTo } = useRestoreFocus(loading);
+  const visible = useRef<ComponentRef<typeof View>>(null);
+  useRevealOnKeyboard(visible, error);
 
   const filled = name.trim() !== '' && password !== '';
 
   const submit = async () => {
     if (!filled || sending.current) return;
     sending.current = true;
+    remember([nameField, passwordField]);
     setLoading(true);
+    setError(null);
     try {
       // Не useMutation: пароль остался бы в кэше мутаций.
       const { token, profile } = await login({ login: name.trim(), password });
       // На «Главную» переводит Stack.Protected.
       await signIn(token, profile);
-    } catch {
-      // Тексты ошибок добавит FIN-63, пока форма просто снова доступна.
+    } catch (reason) {
+      setError(loginError(reason));
+      if (reason instanceof ApiError && reason.status === 401) {
+        setPassword('');
+        moveTo(passwordField);
+      }
     } finally {
       sending.current = false;
       setLoading(false);
@@ -74,34 +87,50 @@ export default function LoginScreen() {
             </AppText>
             <View style={styles.fields}>
               <TextField
+                ref={nameField}
                 label="Логин"
                 value={name}
-                onChangeText={setName}
+                onChangeText={(text) => {
+                  setName(text);
+                  setError(null);
+                }}
                 autoComplete="username"
                 returnKeyType="next"
                 onSubmitEditing={() => passwordField.current?.focus()}
                 disabled={loading}
               />
-              <TextField
-                ref={passwordField}
-                label="Пароль"
-                value={password}
-                onChangeText={setPassword}
-                secure
-                autoComplete="current-password"
-                returnKeyType="done"
-                onSubmitEditing={submit}
-                disabled={loading}
-              />
-            </View>
-            <View ref={button} testID="login-submit" style={styles.button}>
-              <Button
-                title="Войти"
-                fullWidth
-                disabled={!filled}
-                loading={loading}
-                onPress={submit}
-              />
+              {/* Над клавиатурой нужны все трое: поле, ошибка и кнопка. */}
+              <View ref={visible} testID="login-visible">
+                <TextField
+                  ref={passwordField}
+                  label="Пароль"
+                  placeholder="Введите пароль"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    setError(null);
+                  }}
+                  secure
+                  autoComplete="current-password"
+                  returnKeyType="done"
+                  onSubmitEditing={submit}
+                  disabled={loading}
+                />
+                {error ? (
+                  <View style={styles.error}>
+                    <ErrorBanner {...error} />
+                  </View>
+                ) : null}
+                <View style={error ? styles.buttonAfterError : styles.button}>
+                  <Button
+                    title="Войти"
+                    fullWidth
+                    disabled={!filled}
+                    loading={loading}
+                    onPress={submit}
+                  />
+                </View>
+              </View>
             </View>
             <AppText variant="caption" color="ink-3">
               Аккаунт создаёт администратор. Если забыли пароль, попросите его сбросить.
@@ -132,7 +161,14 @@ const styles = StyleSheet.create({
     gap: spacing['space-16'],
     marginTop: spacing['space-16'],
   },
+  error: {
+    paddingTop: spacing['space-16'],
+  },
   button: {
-    marginVertical: spacing['space-20'],
+    paddingVertical: spacing['space-20'],
+  },
+  buttonAfterError: {
+    paddingTop: spacing['space-16'],
+    paddingBottom: spacing['space-20'],
   },
 });

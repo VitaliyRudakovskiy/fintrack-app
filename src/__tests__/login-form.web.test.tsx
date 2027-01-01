@@ -77,8 +77,8 @@ describe('useRevealOnKeyboard', () => {
     });
   });
 
-  function Probe() {
-    useRevealOnKeyboard(useRef(button as unknown as ComponentRef<typeof View>));
+  function Probe({ error = null }: { error?: object | null }) {
+    useRevealOnKeyboard(useRef(button as unknown as ComponentRef<typeof View>), error);
     return null;
   }
 
@@ -106,6 +106,18 @@ describe('useRevealOnKeyboard', () => {
     viewport.dispatchEvent(new Event('resize'));
     runFrames();
     expect(order).toEqual([]);
+  });
+
+  test('новая ошибка видна и тогда, когда фокуса в поле нет', async () => {
+    const { rerender } = await renderUI(<Probe />);
+    const error = {};
+    await rerender(<Probe error={error} />);
+    await rerender(<Probe error={error} />);
+    expect(order).toEqual(['кнопка']);
+    await rerender(<Probe error={{}} />);
+    expect(order).toEqual(['кнопка', 'кнопка']);
+    await rerender(<Probe />);
+    expect(order).toHaveLength(2);
   });
 
   test('экран закрыт до следующего кадра: прокрутки нет', async () => {
