@@ -13,6 +13,7 @@ import { byRole, byText, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
 let mockKeys = 0;
+const mockShow = jest.fn();
 const mockStored = new Map<string, string>();
 const mockNavigation = { setOptions: jest.fn() };
 jest.mock('expo-router', () => ({
@@ -33,7 +34,7 @@ jest.mock('@/lib/storage', () => ({
   setItem: async (key: string, value: string) => Boolean(mockStored.set(key, value)),
   removeItem: async (key: string) => mockStored.delete(key) || true,
 }));
-jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: jest.fn() }) }));
+jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: mockShow }) }));
 jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
 jest.mock('@/api/auth', () => ({ getMe: async () => ({ id: 1, balance_cents: 128450 }) }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
@@ -50,6 +51,7 @@ beforeEach(() => {
   resetMoneyState();
   mockStored.clear();
   mockKeys = 0;
+  mockShow.mockClear();
   jest.mocked(router.back).mockClear();
   jest.mocked(getCategories).mockResolvedValue([
     { id: 2, name: 'Кафе', type: 'expense', icon: null, color: null },
@@ -72,13 +74,13 @@ const state = (container: TestInstance, label: string) =>
   button(container, label)?.props.accessibilityState ?? {};
 
 const NO_RESPONSE = 'Нет ответа. Повтор не спишет деньги дважды.';
-const KINDS: [string, object, string, string][] = [
-  ['расход', {}, 'Кафе', 'Записать расход'],
-  ['доход', { type: 'income' }, 'Зарплата', 'Записать доход'],
-  ['трата из копилки', { source: 'savings' }, 'Кафе', 'Записать расход'],
+const KINDS: [string, object, string, string, number][] = [
+  ['расход', {}, 'Кафе', 'Записать расход', 2],
+  ['доход', { type: 'income' }, 'Зарплата', 'Записать доход', 3],
+  ['трата из копилки', { source: 'savings' }, 'Кафе', 'Записать расход', 2],
 ];
 
-describe.each(KINDS)('%s', (_name, params, category, record) => {
+describe.each(KINDS)('%s', (_name, params, category, record, id) => {
   const lose = async () => {
     const { container } = await renderScreen(<OperationForm {...params} />);
     await tap(container, '5', category);
@@ -113,8 +115,19 @@ describe.each(KINDS)('%s', (_name, params, category, record) => {
     expect(sees(container, NO_RESPONSE)).toBe(true);
     expect(state(container, 'Повторить')).toMatchObject({ busy: false });
 
+    expect(mockShow).not.toHaveBeenCalled();
+
+    sendMoney.mockResolvedValueOnce({ id: 5, amount_cents: 500, category_id: id });
     await tap(container, 'Повторить');
     await wait(0);
+    expect(mockShow.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          message: `Записано: ${category}, 5,00`,
+          actionLabel: 'Отменить',
+        }),
+      ],
+    ]);
     expect(sendMoney).toHaveBeenCalledTimes(3);
     for (const [sent] of sendMoney.mock.calls) expect(sent).toEqual(sendMoney.mock.calls[0][0]);
     expect(router.back).toHaveBeenCalledTimes(1);

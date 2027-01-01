@@ -14,6 +14,7 @@ import { STORAGE_KEYS } from '@/lib/storageKeys';
 
 import type { Profile } from './auth';
 import { onUnauthorized, setTokenGetter } from './client';
+import { renewSession } from './currentSession';
 import { queryKeys } from './keys';
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn';
@@ -63,6 +64,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const endSession = useCallback(
     async (byServer: boolean) => {
       token = null;
+      renewSession();
       setStatus('signedOut');
       setExpired(byServer);
       void queryClient.cancelQueries();
@@ -85,6 +87,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         queryClient.clear();
         queryClient.setQueryData(queryKeys.me, profile);
         token = next;
+        renewSession();
         setExpired(false);
         // Не сохранился: сеанс доживёт до перезапуска.
         await inOrder(() => setItem(STORAGE_KEYS.token, next));

@@ -13,7 +13,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { queryClient } from '@/api/queryClient';
 import { SessionProvider, useSession } from '@/api/session';
-import { SnackbarProvider } from '@/components/ui/Snackbar';
+import { SnackbarProvider, useSnackbar } from '@/components/ui/Snackbar';
 import { setupAppFocus } from '@/lib/appFocus';
 import { FontsLoadedContext, fontMap } from '@/theme/fonts';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -79,6 +79,7 @@ function RootNavigator() {
             Стоит до экранов: из нескольких StatusBar действует последний. */}
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <SnackbarProvider>
+          <HideMessagesOnSignOut />
           <Stack screenOptions={{ headerShown: false, title: 'FinTrack' }}>
             {/* Новый маршрут добавлять внутрь Protected: вне его он открыт и без входа. */}
             <Stack.Protected guard={signedIn} redirectTo="(auth)">
@@ -108,6 +109,16 @@ function RootNavigator() {
       </NavigationThemeProvider>
     </FontsLoadedContext>
   );
+}
+
+/** Сообщение стоит над навигацией и пережило бы выход вместе со своей кнопкой. */
+function HideMessagesOnSignOut() {
+  const { status } = useSession();
+  const { hide } = useSnackbar();
+  useEffect(() => {
+    if (status === 'signedOut') hide();
+  }, [status, hide]);
+  return null;
 }
 
 const styles = StyleSheet.create({

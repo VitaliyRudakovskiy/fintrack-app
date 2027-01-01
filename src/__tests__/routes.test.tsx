@@ -9,8 +9,9 @@ import { queryClient } from '@/api/queryClient';
 import { useSession } from '@/api/session';
 import ReportScreen from '@/app/(tabs)/report';
 import ClosedGoalsScreen from '@/app/goals/closed';
+import { useSnackbar } from '@/components/ui/Snackbar';
 import { getItem } from '@/lib/storage';
-import { byRole, press } from '@/test-utils/render';
+import { byRole, flatStyle, press } from '@/test-utils/render';
 
 jest.mock('@/lib/storage', () => ({
   getItem: jest.fn(),
@@ -28,9 +29,12 @@ jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 
 const onSession = jest.fn<void, [ReturnType<typeof useSession>]>();
 
+const onSnackbar = jest.fn<void, [ReturnType<typeof useSnackbar>]>();
+
 /** Кнопки «Выйти» ещё нет: сеанс берётся с этого экрана. */
 function ClosedGoals() {
   onSession(useSession());
+  onSnackbar(useSnackbar());
   return <ClosedGoalsScreen />;
 }
 
@@ -256,4 +260,17 @@ describe('вход', () => {
     await open('/login');
     expect(title()).toEqual(HOME);
   });
+});
+
+test('выход убирает сообщение вместе с его кнопкой', async () => {
+  await open('/goals/closed');
+  const message = () => root.container.queryAll((node) => node.props.testID === 'snackbar')[0];
+  await act(async () =>
+    onSnackbar.mock.lastCall?.[0].show({ message: 'Записано', tone: 'success' }),
+  );
+  expect(message()).toBeDefined();
+  await act(async () => void onSession.mock.lastCall?.[0].signOut());
+  // Уходит с анимацией, но нажать на него уже нельзя.
+  const shown = message();
+  expect(shown === undefined || flatStyle(shown).pointerEvents === 'none').toBe(true);
 });

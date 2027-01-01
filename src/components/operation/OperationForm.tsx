@@ -2,8 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import type { Category } from '@/api/categories';
+import { currentSession } from '@/api/currentSession';
 import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
+import type { Transaction } from '@/api/transactions';
 import { useMe } from '@/api/useMe';
 import { useOrderedCategories } from '@/api/useOrderedCategories';
 import type { MoneyState } from '@/api/useMoneyMutation';
@@ -18,6 +21,7 @@ import { NoteInput } from '@/components/ui/NoteInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useSnackbar } from '@/components/ui/Snackbar';
 import { visibleTiles } from '@/lib/categoryOrder';
 import { useCreatedCategory } from '@/lib/createdCategory';
 import { formatDayShort, today as minskToday } from '@/lib/dates';
@@ -37,6 +41,7 @@ import {
   type DraftAction,
   type FormInput,
 } from './operationDraft';
+import { showRecorded } from './showRecorded';
 import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
 import { useOperationMoney } from './useOperationMoney';
 
@@ -59,6 +64,7 @@ type OperationFormProps = {
 export function OperationForm(params: OperationFormProps) {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
+  const snackbar = useSnackbar();
   const [draft, dispatch] = useReducer(draftReducer, params, initialDraft);
   const { source, type, amountText } = draft;
   const fromSavings = source === 'savings';
@@ -125,11 +131,19 @@ export function OperationForm(params: OperationFormProps) {
     // Без суммы копилки записать можно, поэтому полоса самой операции важнее.
     (fromSavings && savingsFailed && !savings && !form.banner);
 
-  const settle = (result: MoneyState | null) => {
+  // По ответу, а не по состоянию экрана: к этому времени его могли закрыть.
+  const settle = async (attempt: Promise<MoneyState | null>) => {
+    const session = currentSession();
+    const result = await attempt;
     if (result?.status === 'failed') void reloadCategories();
+    if (result?.status !== 'done') return;
+    const transaction = result.data as Transaction;
+    const all = queryClient.getQueryData<Category[]>(queryKeys.categories);
+    const name = all?.find(({ id }) => id === transaction.category_id)?.name;
+    showRecorded(snackbar, transaction, name, session);
   };
 
-  const record = async () => {
+  const record = () => {
     if (!category) return;
     const note = draft.note.trim();
     const body = {
@@ -143,7 +157,7 @@ export function OperationForm(params: OperationFormProps) {
       ? { kind: 'savingsSpend', body }
       : { kind: 'transaction', body: { ...body, type } };
     setSent(input);
-    settle(await form.send(input));
+    void settle(form.send(input));
   };
 
   const date = operation?.body.date ?? draft.pickedDate ?? today;
@@ -211,7 +225,7 @@ export function OperationForm(params: OperationFormProps) {
         form.canRepeat
           ? {
               title: 'Повторить',
-              onPress: () => void form.repeat().then(settle),
+              onPress: () => void settle(form.repeat()),
               loading: form.repeating,
             }
           : {
@@ -221,7 +235,7 @@ export function OperationForm(params: OperationFormProps) {
                   : cents === 0
                     ? 'Введите сумму'
                     : 'Выберите категорию',
-              onPress: () => void record(),
+              onPress: record,
               loading: form.sending,
               disabled: !form.sending && (form.locked || cents === 0 || !category || !me),
             }
