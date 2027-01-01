@@ -278,7 +278,7 @@ test('операцию завершила другая вкладка: «Пов�
   await wait(0);
   expect(sendMoney).toHaveBeenCalledTimes(1);
 
-  await tap(container, 'Открыть');
+  await tap(container, 'Открыть операции');
   await wait(0);
   expect(jest.mocked(router.dismissTo).mock.calls).toEqual([
     [{ pathname: '/operations', params: { reveal: '2027-01-01' } }],
@@ -306,7 +306,7 @@ test('запись устарела: отправки нет, «Открыть»
   const { container } = await show();
   expect(sees(container, 'Повторить уже нельзя. Проверьте операции')).toBe(true);
   expect(isDisabled(button(container, RECORD))).toBe(true);
-  await tap(container, 'Открыть');
+  await tap(container, 'Открыть операции');
   await wait(0);
   expect(sendMoney).not.toHaveBeenCalled();
   expect(mockStored.size).toBe(0);
@@ -328,7 +328,7 @@ test('не завершено пополнение: расход не отпра
   await wait(0);
   expect(sees(container, 'Не отправлено. Сначала завершите пополнение')).toBe(true);
   expect(sendMoney).not.toHaveBeenCalled();
-  await tap(container, 'Открыть');
+  await tap(container, 'Открыть пополнение');
   expect(jest.mocked(router.replace).mock.calls).toEqual([['/deposit']]);
   expect(mockStored.size).toBe(1);
 });

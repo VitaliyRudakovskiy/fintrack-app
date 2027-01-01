@@ -31,7 +31,7 @@ test('копилка и цель отменяются разными запро�
 
 test.each([
   ['уже отменено', conflict, 'cancelled'],
-  ['пополнения нет', missing, 'cancelled'],
+  ['пополнения нет', missing, 'failed'],
   ['деньги потрачены', new ApiError(409, 'insufficient_funds'), 'spent'],
   ['нет ответа', lost, 'failed'],
   ['ошибка сервера', new ApiError(500, 'internal_error'), 'failed'],
@@ -45,7 +45,7 @@ test.each([
 });
 
 test.each([
-  ['пополнения нет', missing, 'cancelled'],
+  ['пополнения нет', missing, 'failed'],
   ['нет ответа', lost, 'failed'],
   ['сеанс кончился', unauthorized, 'signedOut'],
 ])('цель, %s: саму цель не спрашивали', async (_name, error, outcome) => {

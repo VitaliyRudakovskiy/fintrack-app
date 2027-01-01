@@ -20,6 +20,8 @@ type ErrorBannerProps = {
   icon?: 'warning-circle' | 'wifi-slash';
   /** Кнопка появляется, если заданы и подпись, и onAction. */
   actionLabel?: string;
+  /** Подпись для диктора, если видимая не говорит, что откроется. */
+  actionSpoken?: string;
   onAction?: () => void;
   /** Действие выполняется: вместо подписи индикатор, нажатия не проходят. */
   actionLoading?: boolean;
@@ -29,6 +31,7 @@ export function ErrorBanner({
   message,
   icon = 'warning-circle',
   actionLabel,
+  actionSpoken = actionLabel,
   onAction,
   actionLoading = false,
 }: ErrorBannerProps) {
@@ -51,7 +54,7 @@ export function ErrorBanner({
         // Не disabled: у неактивной кнопки пропал бы фокус, пока действие выполняется.
         <Pressable
           accessibilityRole="button"
-          aria-label={actionLabel}
+          aria-label={actionSpoken}
           aria-busy={actionLoading}
           {...blockedProps(actionLoading)}
           onPress={actionLoading ? undefined : onAction}

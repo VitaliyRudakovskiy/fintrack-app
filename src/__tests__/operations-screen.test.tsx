@@ -16,7 +16,7 @@ import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
 type ScrollProps = ComponentProps<typeof ScrollView> & {
   onRefresh: () => Promise<void>;
-  onEndReached: (info: { distanceFromEnd: number }) => void;
+  onEndReached?: (info: { distanceFromEnd: number }) => void;
 };
 let mockScroll: ScrollProps;
 jest.mock('@/components/ui/RefreshScrollView', () => ({
@@ -113,7 +113,7 @@ const tap = (container: TestInstance, label: string) =>
 
 /** Расстояние до конца считает сам FlatList, в тестах размеров нет. */
 async function scrollToEnd() {
-  await act(async () => mockScroll.onEndReached({ distanceFromEnd: 0 }));
+  await act(async () => mockScroll.onEndReached?.({ distanceFromEnd: 0 }));
   await wait(0);
 }
 
@@ -249,6 +249,16 @@ describe('подгрузка', () => {
       { from: '2026-12-01', to: '2026-12-30', offset: 90, limit: 100 },
     ]);
     expect(sees(container, '−100,00')).toBe(true);
+  });
+
+  test('пустой список до загрузки сообщает о конце: лишней страницы нет', async () => {
+    const slow = deferred<Transaction[]>();
+    load.mockReturnValueOnce(slow.promise);
+    await show();
+    await act(async () => mockScroll.onEndReached?.({ distanceFromEnd: 0 }));
+    await act(async () => slow.resolve(server.slice(0, 100)));
+    await wait(0);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 
   test('ошибка подгрузки: загруженное на месте, сама не повторяется', async () => {

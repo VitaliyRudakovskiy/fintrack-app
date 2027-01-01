@@ -138,6 +138,7 @@ export function useMoneyForm<K extends FormKind>(
     banner: banner && {
       message: banner.text,
       actionLabel: action?.label,
+      actionSpoken: action && 'spoken' in action ? action.spoken : undefined,
       onAction: action && (() => act(action)),
     },
     /** Чем закончилась последняя попытка, если её отклонили и ввод с тех пор не менялся. */

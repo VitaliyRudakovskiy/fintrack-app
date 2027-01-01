@@ -11,7 +11,7 @@ import OperationsScreen from '@/app/(tabs)/operations';
 import ReportScreen from '@/app/(tabs)/report';
 import { OperationFiltersProvider } from '@/lib/operationFilters';
 import { PeriodProvider } from '@/lib/period';
-import { useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
+import { returnToScreen, useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
 import { byRole, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
@@ -55,6 +55,15 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+/** Нажатие на новую категорию в отчёте. */
+async function choose(container: TestInstance) {
+  const row = byRole(container, 'button').find((node) =>
+    String(node.props.accessibilityLabel).startsWith('Ремонт'),
+  )!;
+  await press(row);
+  await wait(0);
+}
+
 /** Оба раздела уже открывали: вкладки остаются смонтированными. */
 async function openNewCategory(ageMs: number, react: (client: QueryClient) => void) {
   const { container, client } = await renderScreen(
@@ -69,11 +78,7 @@ async function openNewCategory(ageMs: number, react: (client: QueryClient) => vo
   loadCategories.mockClear();
   load.mockClear();
   await act(async () => react(client));
-  const row = byRole(container, 'button').find((node) =>
-    String(node.props.accessibilityLabel).startsWith('Ремонт'),
-  )!;
-  await press(row);
-  await wait(0);
+  await choose(container);
   return { container, client };
 }
 /** Чип «Категория»: подпись и выбран ли он. */
@@ -120,6 +125,24 @@ describe.each([0, STALE_TIME_MS + 1000])('списку категорий %d м�
     await wait(0);
     expect(chip(container)).toEqual(['Категория', false]);
   });
+});
+
+test('фильтр сняли, ту же категорию выбрали снова: решает список, запрошенный после выбора', async () => {
+  const { container } = await openNewCategory(0, () => {});
+  expect(chip(container)).toEqual(['Категория', false]);
+  expect(loadCategories).toHaveBeenCalledTimes(1);
+
+  const reply = deferred<Category[]>();
+  loadCategories.mockReturnValue(reply.promise);
+  await returnToScreen();
+  await choose(container);
+  expect(chip(container)).toEqual(['Категория', true]);
+  expect(lastFilter()).toBe(9);
+  expect(loadCategories).toHaveBeenCalledTimes(2);
+  await act(async () => reply.resolve(NEW));
+  await wait(0);
+  expect(chip(container)).toEqual(['Ремонт', true]);
+  expect(lastFilter()).toBe(9);
 });
 
 test('запрос, начатый до перехода, фильтр не снимает', async () => {

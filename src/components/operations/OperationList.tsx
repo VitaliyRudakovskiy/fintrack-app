@@ -120,7 +120,8 @@ export function OperationList({ from, to, filters }: OperationListProps) {
         }
         initialNumToRender={12}
         windowSize={11}
-        onEndReached={list.onEndReached}
+        // Пустой список сообщает о конце ещё до загрузки, и вторая страница запросилась бы сразу.
+        onEndReached={ready ? list.onEndReached : undefined}
         onEndReachedThreshold={1}
         renderScrollComponent={(props) => (
           <RefreshScrollView {...props} refreshing={refreshing} onRefresh={onRefresh} />

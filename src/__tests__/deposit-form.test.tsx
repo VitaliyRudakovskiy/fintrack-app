@@ -209,7 +209,7 @@ test('операцию завершила другая вкладка: «Пов�
   await wait(0);
   expect(sendMoney).toHaveBeenCalledTimes(1);
 
-  await tap(container, 'Открыть');
+  await tap(container, 'Открыть накопления');
   await wait(0);
   expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/savings']]);
   // Пока экран уезжает, прежняя сумма на месте, но записать её нельзя.
@@ -231,7 +231,7 @@ test('запись устарела: отправки нет, «Открыть»
   store({ ...operation, createdAt: NOW.getTime() - 48 * 3_600_000 });
   const { container } = await show();
   expect(sees(container, 'Повторить уже нельзя. Проверьте накопления')).toBe(true);
-  await tap(container, 'Открыть');
+  await tap(container, 'Открыть накопления');
   await wait(0);
   expect(sendMoney).not.toHaveBeenCalled();
   expect(mockStored.size).toBe(0);
@@ -249,7 +249,7 @@ test('не завершён расход: пополнение не отправ
   await wait(0);
   expect(sees(container, 'Не отправлено. Сначала завершите расход')).toBe(true);
   expect(sendMoney).not.toHaveBeenCalled();
-  await tap(container, 'Открыть');
+  await tap(container, 'Открыть расход');
   expect(jest.mocked(router.replace).mock.calls).toEqual([['/operation/new']]);
 });
 

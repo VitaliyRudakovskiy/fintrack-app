@@ -155,7 +155,7 @@ describe.each([
     await tap(container, 'Повторить');
     await wait(0);
     expect(button(container, 'Повторить')).toBeUndefined();
-    expect(button(container, 'Открыть')).toBeDefined();
+    expect(button(container, 'Открыть накопления')).toBeDefined();
     expect(state(container, submit)).toMatchObject({ disabled: true });
   });
 

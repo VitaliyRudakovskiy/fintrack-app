@@ -169,7 +169,7 @@ describe.each(KINDS)('%s', (_name, params, category, record, id) => {
     await tap(container, 'Повторить');
     await wait(0);
     expect(button(container, 'Повторить')).toBeUndefined();
-    expect(button(container, 'Открыть')).toBeDefined();
+    expect(button(container, 'Открыть операции')).toBeDefined();
     expect(state(container, record)).toMatchObject({ disabled: true });
     expect(state(container, '1')).toMatchObject({ disabled: true });
   });

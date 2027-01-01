@@ -33,8 +33,6 @@ export async function cancelDeposit(target: CancelTarget): Promise<CancelOutcome
   } catch (error) {
     if (!(error instanceof ApiError)) return 'failed';
     if (isUnauthorized(error)) return 'signedOut';
-    // Пополнения уже нет: его отменили раньше.
-    if (error.status === 404) return 'cancelled';
     if (error.code === 'insufficient_funds') return 'spent';
     if (error.code !== 'conflict') return 'failed';
     return target.kind === 'savingsDeposit' ? 'cancelled' : goalConflict(target.goalId);

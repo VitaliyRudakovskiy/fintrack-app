@@ -70,33 +70,42 @@ test.each([
 });
 
 test.each([
-  ['transaction', 'Вероятно, запись прошла. Проверьте операции', 'Открыть'],
-  ['savingsDeposit', 'Вероятно, запись прошла. Проверьте накопления', 'Открыть'],
-] as const)('%s: ключ уже занят или записи больше нет, повтора нет', (kind, text, label) => {
+  ['transaction', 'Вероятно, запись прошла. Проверьте операции', 'Открыть операции'],
+  ['savingsDeposit', 'Вероятно, запись прошла. Проверьте накопления', 'Открыть накопления'],
+] as const)('%s: ключ уже занят или записи больше нет, повтора нет', (kind, text, spoken) => {
   for (const error of [conflict, new NotSentError('gone' as NotSentReason)]) {
     expect(moneyBanner(kind, state('noResponse', error))).toEqual({
       text,
-      action: { label, kind: 'leave' },
+      action: { label: 'Открыть', spoken, kind: 'leave' },
     });
   }
 });
 
 test.each([
-  ['transaction', 'Повторить уже нельзя. Проверьте операции', 'Открыть'],
-  ['savingsDeposit', 'Повторить уже нельзя. Проверьте накопления', 'Открыть'],
-] as const)('%s: запись устарела, повтора нет', (kind, text, label) => {
-  expect(moneyBanner(kind, state('expired'))).toEqual({ text, action: { label, kind: 'leave' } });
+  ['transaction', 'Повторить уже нельзя. Проверьте операции', 'Открыть операции'],
+  ['savingsDeposit', 'Повторить уже нельзя. Проверьте накопления', 'Открыть накопления'],
+] as const)('%s: запись устарела, повтора нет', (kind, text, spoken) => {
+  expect(moneyBanner(kind, state('expired'))).toEqual({
+    text,
+    action: { label: 'Открыть', spoken, kind: 'leave' },
+  });
 });
 
 test.each([
-  ['transaction', 'savingsDeposit', 'завершите пополнение', '/deposit'],
-  ['savingsSpend', 'goalDeposit', 'завершите пополнение', '/deposit'],
-  ['savingsDeposit', 'transaction', 'завершите расход', '/operation/new'],
-  ['goalDeposit', 'savingsSpend', 'завершите расход', '/operation/new'],
-  ['goalDeposit', 'openingBalance', 'начальный остаток', '/opening-balance'],
-] as const)('%s: не завершена операция другого вида, %s', (kind, other, text, path) => {
+  ['transaction', 'savingsDeposit', 'завершите пополнение', '/deposit', 'Открыть пополнение'],
+  ['savingsSpend', 'goalDeposit', 'завершите пополнение', '/deposit', 'Открыть пополнение'],
+  ['savingsDeposit', 'transaction', 'завершите расход', '/operation/new', 'Открыть расход'],
+  ['goalDeposit', 'savingsSpend', 'завершите расход', '/operation/new', 'Открыть расход'],
+  [
+    'goalDeposit',
+    'openingBalance',
+    'начальный остаток',
+    '/opening-balance',
+    'Открыть начальный остаток',
+  ],
+] as const)('%s: не завершена операция другого вида, %s', (kind, other, text, path, spoken) => {
   expect(moneyBanner(kind, IDLE, notSent('pending', other))).toEqual({
     text: `Не отправлено. Сначала ${text}`,
-    action: { label: 'Открыть', kind: 'open', path },
+    action: { label: 'Открыть', spoken, kind: 'open', path },
   });
 });

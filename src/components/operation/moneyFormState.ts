@@ -6,13 +6,22 @@ export type FormKind = Exclude<MoneyKind, 'openingBalance'>;
 
 /** retry: отправить ещё раз; leave: забыть операцию и проверить список; open: другая форма. */
 type BannerAction =
-  | { label: string; kind: 'retry' | 'leave' }
-  | { label: string; kind: 'open'; path: (typeof PENDING)[MoneyKind]['path'] };
+  | { label: string; kind: 'retry' }
+  | { label: string; spoken: string; kind: 'leave' }
+  | {
+      label: string;
+      spoken: string;
+      kind: 'open';
+      path: (typeof PENDING)[MoneyKind]['path'];
+    };
 
 export type MoneyBanner = { text: string; action?: BannerAction } | null;
 
 /** На экране 360 рядом с действием у полосы должно быть не больше двух строк. */
 export const NO_RESPONSE = 'Нет ответа. Повтор не спишет деньги дважды.';
+
+/** Коротко, чтобы полоса не выросла. Что откроется, называет spoken. */
+const OPEN = 'Открыть';
 
 /** Почему в выбранную цель пополнить уже нельзя. */
 export type LostGoal = 'closed' | 'deleted';
@@ -26,14 +35,14 @@ const OPERATION = {
   refused: 'Не удалось записать. Проверьте данные',
   recorded: 'Вероятно, запись прошла. Проверьте операции',
   expired: 'Повторить уже нельзя. Проверьте операции',
-  leave: 'Открыть',
+  leave: 'Открыть операции',
 } as const;
 
 const DEPOSIT = {
   refused: 'Не удалось пополнить. Попробуйте ещё раз',
   recorded: 'Вероятно, запись прошла. Проверьте накопления',
   expired: 'Повторить уже нельзя. Проверьте накопления',
-  leave: 'Открыть',
+  leave: 'Открыть накопления',
 } as const;
 
 const TEXTS = {
@@ -45,12 +54,32 @@ const TEXTS = {
 
 /** Незавершённая операция, которую надо завершить раньше этой. */
 const PENDING = {
-  transaction: { text: 'Не отправлено. Сначала завершите расход', path: '/operation/new' },
-  savingsSpend: { text: 'Не отправлено. Сначала завершите расход', path: '/operation/new' },
-  savingsDeposit: { text: 'Не отправлено. Сначала завершите пополнение', path: '/deposit' },
-  goalDeposit: { text: 'Не отправлено. Сначала завершите пополнение', path: '/deposit' },
-  openingBalance: { text: 'Не отправлено. Сначала начальный остаток', path: '/opening-balance' },
-} as const satisfies Record<MoneyKind, { text: string; path: string }>;
+  transaction: {
+    text: 'Не отправлено. Сначала завершите расход',
+    spoken: 'Открыть расход',
+    path: '/operation/new',
+  },
+  savingsSpend: {
+    text: 'Не отправлено. Сначала завершите расход',
+    spoken: 'Открыть расход',
+    path: '/operation/new',
+  },
+  savingsDeposit: {
+    text: 'Не отправлено. Сначала завершите пополнение',
+    spoken: 'Открыть пополнение',
+    path: '/deposit',
+  },
+  goalDeposit: {
+    text: 'Не отправлено. Сначала завершите пополнение',
+    spoken: 'Открыть пополнение',
+    path: '/deposit',
+  },
+  openingBalance: {
+    text: 'Не отправлено. Сначала начальный остаток',
+    spoken: 'Открыть начальный остаток',
+    path: '/opening-balance',
+  },
+} as const satisfies Record<MoneyKind, { text: string; spoken: string; path: string }>;
 
 /** Отказ сервера, после которого нужна другая цель. */
 export function refusedGoal(error: Error | null): LostGoal | null {
@@ -66,7 +95,7 @@ export function moneyBanner(
   lastResult?: MoneyState,
 ): MoneyBanner {
   const texts = TEXTS[kind];
-  const leave: BannerAction = { label: texts.leave, kind: 'leave' };
+  const leave: BannerAction = { label: OPEN, spoken: texts.leave, kind: 'leave' };
 
   if (status === 'sending' || status === 'done') return null;
   if (status === 'expired') return { text: texts.expired, action: leave };
@@ -90,8 +119,8 @@ export function moneyBanner(
     return { text: lost ? LOST_GOAL[lost] : texts.refused };
   }
   if (reason.pendingKind) {
-    const { text, path } = PENDING[reason.pendingKind];
-    return { text, action: { label: 'Открыть', kind: 'open', path } };
+    const { text, spoken, path } = PENDING[reason.pendingKind];
+    return { text, action: { label: OPEN, spoken, kind: 'open', path } };
   }
   return { text: 'Операция не отправлена. Попробуйте ещё раз' };
 }

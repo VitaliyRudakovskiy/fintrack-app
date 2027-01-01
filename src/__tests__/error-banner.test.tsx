@@ -66,13 +66,30 @@ test('действие: область 44, нажатие вызывает onAct
   expect(onAction).toHaveBeenCalledTimes(1);
 });
 
+test('подпись для диктора отличается от видимой', async () => {
+  const { container } = await renderUI(
+    <ErrorBanner
+      message={TEXT}
+      actionLabel="Открыть"
+      actionSpoken="Открыть операции"
+      onAction={() => {}}
+    />,
+  );
+  const [action] = byRole(container, 'button');
+  expect(action.props.accessibilityLabel).toBe('Открыть операции');
+  expect(byText(action, 'Открыть')).toHaveLength(1);
+});
+
 test('если тексту рядом с действием тесно, действие уходит под него целиком', async () => {
   const { container } = await renderUI(
     <ErrorBanner message={TEXT} actionLabel="Повторить" onAction={() => {}} />,
   );
   expect(flatStyle(byRole(container, 'alert')[0]).flexWrap).toBe('wrap');
   const [message] = byText(container, TEXT);
-  expect(message.parent && flatStyle(message.parent)).toMatchObject({ flexBasis: 110, minWidth: 0 });
+  expect(message.parent && flatStyle(message.parent)).toMatchObject({
+    flexBasis: 110,
+    minWidth: 0,
+  });
   // Под текстом действие остаётся у правого края.
   expect(flatStyle(byRole(container, 'button')[0])).toMatchObject({
     maxWidth: '100%',
