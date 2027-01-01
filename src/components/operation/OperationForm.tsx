@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { queryKeys } from '@/api/keys';
@@ -15,11 +15,12 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { visibleTiles } from '@/lib/categoryOrder';
 import { today } from '@/lib/dates';
-import { parseMoney, toAmountText } from '@/lib/money';
+import { parseMoney } from '@/lib/money';
 import { radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { MoneyFormLayout } from './MoneyFormLayout';
+import { draftReducer, initialDraft, type DraftAction } from './operationDraft';
 import { useMoneyForm } from './useMoneyForm';
 
 const TILES = 7;
@@ -28,32 +29,44 @@ const TYPES = [
   { value: 'expense', label: 'Расход' },
   { value: 'income', label: 'Доход' },
 ] as const;
+const RECORD = { expense: 'Записать расход', income: 'Записать доход' } as const;
 
 const soon = () => {};
 
-export function ExpenseForm() {
+type OperationFormProps = {
+  /** Из адреса; действует только при открытии. */
+  type?: string;
+};
+
+/** Запись расхода или дохода. */
+export function OperationForm({ type: initialType }: OperationFormProps) {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
+  const [draft, dispatch] = useReducer(draftReducer, { type: initialType }, initialDraft);
+  const { type, amountText } = draft;
   const { data: me, isError: meFailed, refetch: refetchMe } = useMe();
-  const { categories, isPending, isError: categoriesFailed } = useOrderedCategories('expense');
+  const { categories, isPending, isError: categoriesFailed } = useOrderedCategories(type);
   const form = useMoneyForm('transaction', me?.id ?? null);
   const reloadCategories = () => queryClient.refetchQueries({ queryKey: queryKeys.categories });
   const { retrying, retry } = useRetry(() =>
     Promise.all([me ? null : refetchMe(), categories ? null : reloadCategories()]),
   );
 
-  const [amount, setAmount] = useState('');
-  const [categoryId, setCategoryId] = useState<number | null>(null);
   const [restoredKey, setRestoredKey] = useState<string>();
 
   const { restored } = form;
   if (restored?.kind === 'transaction' && restored.key !== restoredKey) {
     setRestoredKey(restored.key);
-    setAmount(toAmountText(restored.body.amount_cents));
-    setCategoryId(restored.body.category_id);
+    dispatch({ set: 'operation', operation: restored });
   }
 
-  const cents = parseMoney(amount) ?? 0;
+  const change = (action: DraftAction) => {
+    dispatch(action);
+    form.clearRefusal();
+  };
+
+  const cents = parseMoney(amountText) ?? 0;
+  const categoryId = draft.categoryByType[type];
   // Категорию могли удалить, пока форма открыта.
   const category = categories?.find(({ id }) => id === categoryId);
   const failed = retrying || (meFailed && !me) || (categoriesFailed && !categories);
@@ -63,7 +76,7 @@ export function ExpenseForm() {
     const { status } = await form.send({
       body: {
         amount_cents: cents,
-        type: 'expense',
+        type,
         category_id: category.id,
         date: today(new Date()),
       },
@@ -81,20 +94,24 @@ export function ExpenseForm() {
               <SegmentedControl
                 variant="personal"
                 options={TYPES}
-                value="expense"
-                onChange={soon}
+                value={type}
+                onChange={(next) => change({ set: 'type', type: next })}
                 disabled={form.locked}
               />
             </View>
           </ScreenHeader>
           <View style={styles.amount}>
-            <AmountText variant="amountInput" color="on-personal" align="center" text={amount} />
+            <AmountText variant="amountInput" color="on-personal" align="center" text={amountText} />
             <BalanceChange
               variant="inline"
               tone="personal"
               label="Мой баланс"
               fromCents={me?.balance_cents}
-              toCents={me && form.showsNext ? me.balance_cents - cents : undefined}
+              toCents={
+                me && form.showsNext
+                  ? me.balance_cents + (type === 'income' ? cents : -cents)
+                  : undefined
+              }
             />
           </View>
         </View>
@@ -104,11 +121,8 @@ export function ExpenseForm() {
       }
       banner={form.banner}
       keypad={{
-        value: amount,
-        onChange: (next) => {
-          setAmount(next);
-          form.clearRefusal();
-        },
+        value: amountText,
+        onChange: (text) => change({ set: 'amount', text }),
         disabled: form.locked,
       }}
       button={{
@@ -116,7 +130,7 @@ export function ExpenseForm() {
           cents === 0
             ? 'Введите сумму'
             : category || form.locked
-              ? 'Записать расход'
+              ? RECORD[type]
               : 'Выберите категорию',
         onPress: () => void record(),
         loading: form.sending,
@@ -139,10 +153,7 @@ export function ExpenseForm() {
               color={color}
               selected={id === categoryId}
               disabled={form.locked}
-              onPress={() => {
-                setCategoryId(id);
-                form.clearRefusal();
-              }}
+              onPress={() => change({ set: 'category', type, id })}
             />
           ))}
           <CategoryTile

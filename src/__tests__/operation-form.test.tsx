@@ -13,7 +13,7 @@ import { STORAGE_KEYS } from '@/lib/storageKeys';
 import { byRole, byText, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
-let mockParams: { source?: string };
+let mockParams: { source?: string; type?: string };
 const mockShow = jest.fn();
 const mockStored = new Map<string, string>();
 const mockSetOptions = jest.fn();
@@ -53,6 +53,10 @@ const CATEGORIES = Array.from({ length: 9 }, (_, index) => ({
   icon: 'coffee',
   color: '#A4541A',
 })) as Category[];
+const INCOME = [
+  { ...CATEGORIES[0], id: 20, name: 'Зарплата', type: 'income' },
+  { ...CATEGORIES[0], id: 21, name: 'Подработка', type: 'income' },
+] as Category[];
 // 31 декабря 22:30 UTC: в Минске уже 1 января.
 const NOW = new Date('2026-12-31T22:30:00Z');
 
@@ -103,6 +107,13 @@ const spoken = (container: TestInstance) =>
   container.queryAll((node) => String(node.props['aria-label']).startsWith('Мой баланс'))[0].props[
     'aria-label'
   ];
+
+const chosen = (container: TestInstance, label: string) =>
+  button(container, label).props.accessibilityState?.selected === true;
+const switchTo = (container: TestInstance, label: string) => {
+  const index = ['Расход', 'Доход'].indexOf(label);
+  return press(byRole(container, 'tab')[index]);
+};
 
 const RECORD = 'Записать расход';
 const REFUSED = 'Не удалось записать. Проверьте данные';
@@ -333,6 +344,63 @@ test('категории и баланс не загрузились: «Повт
   expect(spoken(container)).toBe(
     'Мой баланс: было 1284 рубля 50 копеек, станет 1284 рубля 50 копеек',
   );
+});
+
+describe('доход', () => {
+  beforeEach(() => loadCategories.mockResolvedValue([...CATEGORIES, ...INCOME]));
+
+  test('сумма остаётся, категория у каждого типа своя', async () => {
+    const { container } = await filled();
+    await switchTo(container, 'Доход');
+    expect(sees(container, '42,7')).toBe(true);
+    expect(isDisabled(button(container, 'Выберите категорию'))).toBe(true);
+    expect(byText(container, 'Категория 2')).toHaveLength(0);
+    expect(spoken(container)).toMatch(/станет 1327 рублей 20 копеек$/);
+
+    await tap(container, 'Подработка');
+    expect(isDisabled(button(container, 'Записать доход'))).toBe(false);
+    await switchTo(container, 'Расход');
+    expect(chosen(container, 'Категория 2')).toBe(true);
+    expect(byText(container, 'Подработка')).toHaveLength(0);
+    await switchTo(container, 'Доход');
+    expect(chosen(container, 'Подработка')).toBe(true);
+  });
+
+  test('по адресу с type=income уходит доход', async () => {
+    mockParams = { type: 'income' };
+    const { container } = await show();
+    await type(container);
+    await tap(container, 'Зарплата', 'Записать доход');
+    await wait(0);
+    expect(sendMoney.mock.calls[0][0]).toMatchObject({
+      kind: 'transaction',
+      body: { amount_cents: 4270, type: 'income', category_id: 20, date: '2027-01-01' },
+    });
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
+  test('незавершённый доход показан как доход, какой бы ни был адрес', async () => {
+    store({
+      ...operation,
+      body: { amount_cents: 210000, type: 'income', category_id: 20, date: '2026-12-31' },
+    } as PendingOperation);
+    const { container } = await show();
+    expect(sees(container, '2\u00A0100,00')).toBe(true);
+    expect(chosen(container, 'Зарплата')).toBe(true);
+    expect(isDisabled(button(container, 'Записать доход'))).toBe(true);
+    await switchTo(container, 'Расход');
+    expect(chosen(container, 'Зарплата')).toBe(true);
+  });
+
+  test('смена типа убирает прежний отказ', async () => {
+    sendMoney.mockRejectedValue(new ApiError(400, 'invalid_input'));
+    const { container } = await filled();
+    await tap(container, RECORD);
+    await wait(0);
+    expect(sees(container, REFUSED)).toBe(true);
+    await switchTo(container, 'Доход');
+    expect(sees(container, REFUSED)).toBe(false);
+  });
 });
 
 test('трата из копилки пока недоступна: кнопки записи нет', async () => {

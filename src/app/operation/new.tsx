@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { ExpenseForm } from '@/components/operation/ExpenseForm';
+import { OperationForm } from '@/components/operation/OperationForm';
 import { UnavailableSource } from '@/components/operation/UnavailableSource';
 
 export default function NewOperationScreen() {
-  const { source } = useLocalSearchParams<{ source?: string }>();
-  return source === 'savings' ? <UnavailableSource /> : <ExpenseForm />;
+  const { source, type } = useLocalSearchParams<{ source?: string; type?: string }>();
+  return source === 'savings' ? <UnavailableSource /> : <OperationForm type={type} />;
 }
