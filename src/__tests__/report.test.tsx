@@ -1,17 +1,21 @@
+import { router } from 'expo-router';
 import { act } from 'react';
 import type { TestInstance } from 'test-renderer';
 
 import { getCategories } from '@/api/categories';
+import { queryKeys } from '@/api/keys';
 import { STALE_TIME_MS } from '@/api/queryClient';
 import { getSummary, type Summary } from '@/api/reports';
 import { SLOW_AFTER_MS, trackRequest } from '@/api/slowRequests';
 import ReportScreen from '@/app/(tabs)/report';
+import { OperationFiltersProvider, useOperationFilters } from '@/lib/operationFilters';
 import { returnToScreen, useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
 import { byRole, byText, flatStyle, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
 let mockPeriod = { from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' };
 jest.mock('expo-router', () => ({
+  router: { navigate: jest.fn() },
   useFocusEffect: (effect: () => void) => mockFocusEffect(effect),
   useIsFocused: () => true,
 }));
@@ -47,10 +51,60 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-const show = () => renderScreen(<ReportScreen />);
+let filters: ReturnType<typeof useOperationFilters>;
+const see = (next: typeof filters) => {
+  filters = next;
+};
+function Probe() {
+  see(useOperationFilters());
+  return null;
+}
+const screen = () => (
+  <OperationFiltersProvider>
+    <Probe />
+    <ReportScreen />
+  </OperationFiltersProvider>
+);
+const show = () => renderScreen(screen());
 const sees = (container: TestInstance, text: string) => byText(container, text).length > 0;
 const retry = (container: TestInstance) =>
   press(byRole(container, 'button').find((node) => node.props.accessibilityLabel === 'Повторить')!);
+
+test.each([
+  ['expense', 0, 'Кафе'],
+  ['income', 1, 'Зарплата'],
+] as const)('категория открывает свои операции, %s', async (type, tab, name) => {
+  jest.mocked(router.navigate).mockClear();
+  load.mockResolvedValue({
+    ...summary(300, 200),
+    by_category: [
+      { category_id: 2, name: 'Кафе', type: 'expense', amount_cents: 200 },
+      { category_id: 4, name: 'Зарплата', type: 'income', amount_cents: 300 },
+    ] as Summary['by_category'],
+  });
+  const { container, client } = await show();
+  await act(async () => filters.setFilters({ type: null, categoryId: 9, authorId: 2 }));
+  client.setQueryData(queryKeys.transactions.all, []);
+  await press(byRole(container, 'tab')[tab]);
+  const row = byRole(container, 'button').find((node) =>
+    String(node.props.accessibilityLabel).startsWith(name),
+  )!;
+  await act(async () => {
+    row.props.onClick({ nativeEvent: {} });
+    row.props.onClick({ nativeEvent: {} });
+  });
+  expect(filters.filters).toEqual({
+    type,
+    categoryId: type === 'expense' ? 2 : 4,
+    authorId: null,
+  });
+  expect(client.getQueryState(queryKeys.transactions.all)?.isInvalidated).toBe(true);
+  expect(jest.mocked(router.navigate).mock.calls).toEqual([['/operations']]);
+
+  await returnToScreen();
+  await press(row);
+  expect(router.navigate).toHaveBeenCalledTimes(2);
+});
 
 test('итог, полосы и пояснение за выбранный период', async () => {
   const { container } = await show();
@@ -110,7 +164,7 @@ test('загрузка, в том числе при смене периода: �
   const slow = deferred<Summary>();
   load.mockReturnValue(slow.promise);
   mockPeriod = { from: '2026-11-01', to: '2026-11-30', label: 'Ноябрь' };
-  await rerender(<ReportScreen />);
+  await rerender(screen());
   expect(sees(container, TOTAL)).toBe(false);
   expect(byRole(container, 'progressbar')).toHaveLength(4);
   await act(async () => slow.resolve(summary(100, 0)));
@@ -138,7 +192,7 @@ test('вид категорий сохраняется при смене пер�
   expect(sees(container, 'За этот период доходов нет')).toBe(true);
   load.mockRejectedValueOnce(new Error('нет сети'));
   mockPeriod = { from: '2026-11-01', to: '2026-11-30', label: 'Ноябрь' };
-  await rerender(<ReportScreen />);
+  await rerender(screen());
   await wait(0);
   expect(byRole(container, 'tab')).toHaveLength(0);
   await retry(container);
@@ -147,7 +201,7 @@ test('вид категорий сохраняется при смене пер�
 });
 
 test('возврат на экран перечитывает только устаревшее', async () => {
-  await renderScreen(<ReportScreen />);
+  await show();
   const loads = [load, loadCategories];
   await wait(STALE_TIME_MS - 1000);
   await returnToScreen();
@@ -161,7 +215,7 @@ test('первый ответ задерживается: одно сообще�
   const done = trackRequest();
   const slow = deferred<never>();
   load.mockReturnValueOnce(slow.promise);
-  const { container } = await renderScreen(<ReportScreen />);
+  const { container } = await show();
   await wait(SLOW_AFTER_MS);
   expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(1);
   await act(async () => slow.reject(new Error('нет сети')));

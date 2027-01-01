@@ -293,7 +293,7 @@ test('категорию удалили: фильтр снят, остальны
 test('категория новее списка: пока он перечитывается, фильтр не снят', async () => {
   const { container, client } = await show();
   const slow = deferred<never>();
-  loadCategories.mockReturnValueOnce(slow.promise);
+  loadCategories.mockReturnValue(slow.promise);
   await act(async () => void client.invalidateQueries({ queryKey: queryKeys.categories }));
   await set({ categoryId: 9 });
   expect(chips(container)[1]).toEqual(['Категория', true]);

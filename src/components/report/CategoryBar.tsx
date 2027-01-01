@@ -1,15 +1,15 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Icon } from '@/components/ui/Icon';
 import { formatMoney, spokenMoney, spokenPercent } from '@/lib/money';
-import { spokenProps } from '@/lib/spokenProps';
 import { categoryColor } from '@/theme/category-color';
-import { spacing } from '@/theme/layout';
+import { opacity, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export const ROW_HEIGHT = 50;
 const ICON_SIZE = 20;
+const CARET_SIZE = 18;
 const AMOUNT_MIN = 76;
 const BAR_HEIGHT = 8;
 
@@ -22,9 +22,10 @@ type CategoryBarProps = {
   amountCents: number;
   /** Доля от самой большой суммы, от 0 до 1. */
   share: number;
+  onPress: () => void;
 };
 
-/** Сумма категории за период. */
+/** Сумма категории за период, открывает её операции. */
 export function CategoryBar({
   name,
   icon,
@@ -32,14 +33,17 @@ export function CategoryBar({
   percentLabel,
   amountCents,
   share,
+  onPress,
 }: CategoryBarProps) {
   const { colors, scheme } = useTheme();
   const tint = color ? categoryColor(color, scheme) : colors['cat-other'];
 
   return (
-    <View
-      {...spokenProps([name, spokenMoney(amountCents), spokenPercent(percentLabel)].join(', '))}
-      style={styles.row}
+    <Pressable
+      accessibilityRole="button"
+      aria-label={[name, spokenMoney(amountCents), spokenPercent(percentLabel)].join(', ')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <Icon name={icon} size={ICON_SIZE} color={tint} />
       <View style={styles.main}>
@@ -65,7 +69,8 @@ export function CategoryBar({
           style={[styles.bar, { width: `${share * 100}%`, backgroundColor: tint }]}
         />
       </View>
-    </View>
+      <Icon name="caret-right" size={CARET_SIZE} color="ink-3" />
+    </Pressable>
   );
 }
 
@@ -75,6 +80,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing['space-12'],
     minHeight: ROW_HEIGHT,
+  },
+  pressed: {
+    opacity: opacity.pressed,
   },
   main: {
     flex: 1,

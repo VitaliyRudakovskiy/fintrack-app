@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { TransactionType } from '@/api/categories';
@@ -17,6 +18,7 @@ import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useOperationFilters } from '@/lib/operationFilters';
 import { usePeriod } from '@/lib/period';
 import { radius, spacing } from '@/theme/layout';
 
@@ -38,13 +40,25 @@ export default function ReportScreen() {
   const { retrying, retry } = useRetry(refetch);
   const failed = isError || retrying;
 
+  const queryClient = useQueryClient();
+  const { setFilters } = useOperationFilters();
+  const leaving = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      leaving.current = false;
+    }, []),
+  );
+  const openOperations = (categoryId: number) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    setFilters({ type, categoryId, authorId: null });
+    // Сумма в отчёте свежая: список из кэша мог бы с ней разойтись.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.transactions.all });
+    router.navigate('/operations');
+  };
+
   return (
-    <TabScreen
-      scroll
-      refreshing={refreshing}
-      onRefresh={onRefresh}
-      waking={waking}
-    >
+    <TabScreen scroll refreshing={refreshing} onRefresh={onRefresh} waking={waking}>
       <TabTitle right={<PeriodChip />}>Отчёт</TabTitle>
       {!data && failed ? (
         <LoadError variant="screen" retrying={retrying} onRetry={retry} />
@@ -54,7 +68,12 @@ export default function ReportScreen() {
             {failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : null}
             <Total summary={data} />
           </View>
-          <CategoryBreakdown totals={data?.by_category} type={type} onTypeChange={setType} />
+          <CategoryBreakdown
+            totals={data?.by_category}
+            type={type}
+            onTypeChange={setType}
+            onOpen={openOperations}
+          />
         </>
       )}
     </TabScreen>

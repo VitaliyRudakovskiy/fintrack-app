@@ -11,6 +11,7 @@ jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 
 const loadCategories = jest.mocked(getCategories);
 const onTypeChange = jest.fn();
+const onOpen = jest.fn();
 
 const total = (category_id: number, name: string, amount_cents: number, type = 'expense') =>
   ({ category_id, name, type, amount_cents }) as CategoryTotal;
@@ -24,6 +25,7 @@ const TOTALS = [
 beforeEach(() => {
   jest.useFakeTimers();
   onTypeChange.mockClear();
+  onOpen.mockClear();
   loadCategories.mockReset().mockResolvedValue([
     { id: 1, name: 'Жильё', type: 'expense', icon: 'house', color: '#6B5744' },
     { id: 2, name: 'Кафе', type: 'expense', icon: 'coffee', color: '#A4541A' },
@@ -38,24 +40,27 @@ afterEach(() => {
 const show = async (totals: CategoryTotal[] | undefined, type: TransactionType = 'expense') =>
   (
     await renderScreen(
-      <CategoryBreakdown totals={totals} type={type} onTypeChange={onTypeChange} />,
+      <CategoryBreakdown totals={totals} type={type} onTypeChange={onTypeChange} onOpen={onOpen} />,
     )
   ).container;
 const spoken = (container: TestInstance) =>
   container
-    .queryAll((node) => /рубл/.test(String(node.props['aria-label'])))
-    .map((node) => node.props['aria-label']);
+    .queryAll((node) => /рубл/.test(String(node.props.accessibilityLabel)))
+    .map((node) => node.props.accessibilityLabel);
 const bars = (container: TestInstance) =>
   container.queryAll((node) => node.props.testID === 'category-bar').map(flatStyle);
 
-test('строки нужного типа по убыванию, озвучены одной фразой, не нажимаются', async () => {
+test('строки нужного типа по убыванию, озвучены одной фразой, открывают свою категорию', async () => {
   const container = await show(TOTALS);
   expect(spoken(container)).toEqual([
     'Жильё, 620 рублей, 80 процентов',
     'Кафе, 155 рублей, 20 процентов',
     'Без значка, 3 рубля, меньше 1 процента',
   ]);
-  expect(byRole(container, 'button')).toHaveLength(0);
+  const rows = byRole(container, 'button');
+  expect(rows.map((node) => node.props.accessibilityLabel)).toEqual(spoken(container));
+  await press(rows[1]);
+  expect(onOpen.mock.calls).toEqual([[2]]);
 });
 
 test('самая большая полоса во всю ширину, остальные по сумме, у всех цвет категории', async () => {

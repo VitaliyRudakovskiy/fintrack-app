@@ -1,5 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { getCategories } from '@/api/categories';
@@ -16,7 +16,13 @@ export function FilterChips() {
   const { type, categoryId, authorId } = filters;
   const [open, setOpen] = useState(false);
 
-  const { data: categories, isFetching } = useQuery({
+  const queryClient = useQueryClient();
+  const {
+    data: categories,
+    dataUpdatedAt,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.categories,
     queryFn: ({ signal }) => getCategories(signal),
   });
@@ -27,11 +33,32 @@ export function FilterChips() {
   const category = categories?.find(({ id }) => id === categoryId);
   const author = profiles?.find(({ id }) => id === authorId);
 
-  // Категорию удалили. Пока список перечитывается, она могла быть просто новой.
-  const isGone = categoryId !== null && categories !== undefined && !isFetching && !category;
+  // Категории нет в списке: её удалили, или она новее списка. Снять фильтр можно только по списку,
+  // который запросили уже после выбора, иначе вместо одной категории открылись бы все.
+  const checked = useRef<{ id: number; updates: number } | null>(null);
   useEffect(() => {
-    if (isGone) setFilters({ ...filters, categoryId: null });
-  }, [isGone, filters, setFilters]);
+    if (categoryId === null) checked.current = null;
+    if (categoryId === null || !categories) return;
+    const updates = queryClient.getQueryState(queryKeys.categories)?.dataUpdateCount ?? 0;
+    if (checked.current?.id !== categoryId) {
+      checked.current = { id: categoryId, updates };
+      // Уже идущий запрос мог начаться раньше выбора: refetch его отменит.
+      if (!category) void refetch();
+    } else if (!category && updates > checked.current.updates) {
+      setFilters({ ...filters, categoryId: null });
+    }
+    // Новый список может быть равен прежнему: о нём скажут только время и конец запроса.
+  }, [
+    categories,
+    category,
+    categoryId,
+    dataUpdatedAt,
+    filters,
+    isFetching,
+    queryClient,
+    refetch,
+    setFilters,
+  ]);
 
   const show = () => setOpen(true);
 

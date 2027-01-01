@@ -29,10 +29,11 @@ type CategoryBreakdownProps = {
   totals: readonly CategoryTotal[] | undefined;
   type: TransactionType;
   onTypeChange: (type: TransactionType) => void;
+  onOpen: (categoryId: number) => void;
 };
 
 /** Суммы по категориям, самые большие сверху. */
-export function CategoryBreakdown({ totals, type, onTypeChange }: CategoryBreakdownProps) {
+export function CategoryBreakdown({ totals, type, onTypeChange, onOpen }: CategoryBreakdownProps) {
   const { colors } = useTheme();
   const {
     data: categories,
@@ -75,6 +76,7 @@ export function CategoryBreakdown({ totals, type, onTypeChange }: CategoryBreakd
                 percentLabel={percents[index]}
                 amountCents={amount_cents}
                 share={amount_cents / rows[0].amount_cents}
+                onPress={() => onOpen(id)}
               />
             );
           })}
