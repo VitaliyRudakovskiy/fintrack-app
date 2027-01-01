@@ -54,11 +54,10 @@ export function GoalForm({
 
   const input = goalInput(name, amount);
   const unknown = failure?.kind === 'unknown';
-  // Повтор без правки мог бы создать вторую такую же цель.
-  const ready = input !== null && !unknown;
 
   const save = async () => {
-    if (!ready) return;
+    // Повтор без правки мог бы создать вторую такую же цель.
+    if (!input || unknown) return;
     remember([nameField, amountField]);
     const result = await submit(input);
     if (result?.kind === 'unknown') void invalidateAfter('goal', queryClient);
@@ -75,7 +74,8 @@ export function GoalForm({
         }
       }
       submitLabel={submitLabel}
-      submitDisabled={!ready}
+      submitDisabled={input === null}
+      submitBlocked={unknown}
       onSubmit={() => void save()}
     >
       <View style={styles.fields}>

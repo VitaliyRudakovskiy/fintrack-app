@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { getCategories } from '@/api/categories';
@@ -46,7 +46,7 @@ export function RecentOperations() {
   const known = categories.data;
   const failed = retrying || operations.isError || categories.isError;
 
-  // Партнёр мог добавить категорию уже после загрузки списка. Номера те же: второй раз не спрашивать.
+  // Партнёр мог добавить категорию уже после загрузки списка. Пока номера те же, второй раз не спрашивать.
   const unknown =
     items && known
       ? items
@@ -54,11 +54,8 @@ export function RecentOperations() {
           .filter((id) => !known.some((category) => category.id === id))
           .join()
       : '';
-  const asked = useRef('');
   useEffect(() => {
-    if (!unknown || unknown === asked.current) return;
-    asked.current = unknown;
-    void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+    if (unknown) void queryClient.invalidateQueries({ queryKey: queryKeys.categories });
   }, [unknown, queryClient]);
 
   return (

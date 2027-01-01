@@ -128,6 +128,18 @@ describe('цели нет', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  test('сервер снова отдал цель и снова 404: уход всё равно один', async () => {
+    const { container } = await show();
+    load.mockRejectedValueOnce(gone);
+    await pull(container);
+    expectGone();
+    await pull(container);
+    load.mockRejectedValueOnce(gone);
+    await pull(container);
+    expect(load).toHaveBeenCalledTimes(4);
+    expectGone();
+  });
+
   test('список целей помечен устаревшим', async () => {
     const { container, client } = await show();
     client.setQueryData(queryKeys.goals.list, [GOAL]);

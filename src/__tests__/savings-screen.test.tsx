@@ -172,6 +172,8 @@ test('первый ответ задерживается: одно сообще�
   expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(1);
   await act(async () => slow.reject(new Error('нет сети')));
   await wait(1);
-  expect(byRole(container, 'status')).toHaveLength(0);
+  expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(0);
+  // Сама область остаётся: новую диктор не объявил бы.
+  expect(byRole(container, 'status')).toHaveLength(1);
   await act(async () => done());
 });

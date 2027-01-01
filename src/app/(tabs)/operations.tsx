@@ -5,7 +5,6 @@ import { TabTitle } from '@/components/navigation/TabTitle';
 import { FilterChips } from '@/components/operations/FilterChips';
 import { OperationList } from '@/components/operations/OperationList';
 import { PeriodChip } from '@/components/period/PeriodChip';
-import { WakingNotice } from '@/components/status/WakingNotice';
 import { filterQuery, useOperationFilters } from '@/lib/operationFilters';
 import { usePeriod } from '@/lib/period';
 
@@ -17,7 +16,7 @@ export default function OperationsScreen() {
     queryKeys.categories,
   ]);
   return (
-    <TabScreen footer={waking ? <WakingNotice /> : undefined}>
+    <TabScreen waking={waking}>
       <TabTitle right={<PeriodChip />}>Операции</TabTitle>
       <FilterChips />
       {/* С новыми фильтрами список другой и начинается сверху. */}

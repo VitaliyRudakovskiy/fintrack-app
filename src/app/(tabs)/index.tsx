@@ -4,7 +4,6 @@ import { useSlowFirstLoad } from '@/api/slowRequests';
 import { GoalsLayer, PersonalLayer, SavingsLayer } from '@/components/home/BalanceLayers';
 import { RECENT, RecentOperations } from '@/components/home/RecentOperations';
 import { TabScreen } from '@/components/navigation/TabScreen';
-import { WakingNotice } from '@/components/status/WakingNotice';
 import { LayerStack } from '@/components/ui/MoneyLayer';
 
 const KEYS = [
@@ -33,7 +32,7 @@ export default function HomeScreen() {
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      footer={waking ? <WakingNotice /> : undefined}
+      waking={waking}
     >
       <LayerStack fill>
         <PersonalLayer />

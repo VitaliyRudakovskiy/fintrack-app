@@ -19,6 +19,8 @@ type ScreenProps = {
   scroll?: boolean;
   /** Стоит внизу вне прокрутки, при открытой клавиатуре над ней. */
   footer?: ReactNode;
+  /** Стоит над footer, поля задаёт само: пустая область места не занимает. */
+  status?: ReactNode;
   refreshing?: boolean;
   /** Жест обновления, только вместе со scroll. Спискам нужен RefreshScrollView. */
   onRefresh?: () => void;
@@ -33,6 +35,7 @@ export function Screen({
   topColor = background,
   scroll = false,
   footer,
+  status,
   refreshing,
   onRefresh,
   bottomInset = true,
@@ -71,6 +74,7 @@ export function Screen({
               ) : (
                 <View style={[styles.body, content]}>{children}</View>
               )}
+              {status}
               {footer ? (
                 <View
                   testID="screen-footer"

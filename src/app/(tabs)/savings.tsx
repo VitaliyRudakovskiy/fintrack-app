@@ -3,7 +3,6 @@ import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useSlowFirstLoad } from '@/api/slowRequests';
 import { TabScreen } from '@/components/navigation/TabScreen';
 import { SavingsLayer } from '@/components/savings/SavingsLayer';
-import { WakingNotice } from '@/components/status/WakingNotice';
 import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
 
 const KEYS = [queryKeys.savings, queryKeys.savingsDeposits.all];
@@ -19,7 +18,7 @@ export default function SavingsScreen() {
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      footer={waking ? <WakingNotice /> : undefined}
+      waking={waking}
     >
       <LayerStack fill>
         <SavingsLayer />

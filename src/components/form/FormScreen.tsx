@@ -16,6 +16,8 @@ type FormScreenProps = {
   error: Pick<ComponentProps<typeof ErrorBanner>, 'message' | 'icon'> | null;
   submitLabel: string;
   submitDisabled: boolean;
+  /** Не нажимается, но остаётся в фокусе: сразу после нажатия его нельзя терять. */
+  submitBlocked?: boolean;
   onSubmit: () => void;
   children: ReactNode;
 };
@@ -27,6 +29,7 @@ export function FormScreen({
   error,
   submitLabel,
   submitDisabled,
+  submitBlocked,
   onSubmit,
   children,
 }: FormScreenProps) {
@@ -41,6 +44,7 @@ export function FormScreen({
             fullWidth
             loading={busy}
             disabled={submitDisabled && !busy}
+            blocked={submitBlocked}
             onPress={onSubmit}
           />
         </View>

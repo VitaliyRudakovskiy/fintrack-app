@@ -13,7 +13,6 @@ import { TabTitle } from '@/components/navigation/TabTitle';
 import { PeriodChip } from '@/components/period/PeriodChip';
 import { CategoryBreakdown } from '@/components/report/CategoryBreakdown';
 import { BAR_GAP, BAR_HEIGHT, SummaryBars } from '@/components/report/SummaryBars';
-import { WakingNotice } from '@/components/status/WakingNotice';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { LoadError } from '@/components/ui/LoadError';
@@ -44,7 +43,7 @@ export default function ReportScreen() {
       scroll
       refreshing={refreshing}
       onRefresh={onRefresh}
-      footer={waking ? <WakingNotice /> : undefined}
+      waking={waking}
     >
       <TabTitle right={<PeriodChip />}>Отчёт</TabTitle>
       {!data && failed ? (

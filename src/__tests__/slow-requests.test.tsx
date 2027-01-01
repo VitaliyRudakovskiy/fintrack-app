@@ -97,6 +97,21 @@ test('отмена запроса гасит признак, следующий 
   await act(async () => view.client.cancelQueries());
 });
 
+test('запрос идёт, но показывать его некому: сообщения нет', async () => {
+  fetchMock.mockReturnValue(new Promise(() => {}));
+  const view = await show();
+  await act(async () => {
+    void view.client.prefetchQuery({
+      queryKey: ['first'],
+      queryFn: ({ signal }) => request('GET', '/first', { signal }),
+    });
+  });
+  await wait(SLOW_AFTER_MS);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(isSlow(view)).toBe(false);
+  await act(async () => view.client.cancelQueries());
+});
+
 test('данные уже есть или медленный запрос чужой: сообщения нет', async () => {
   fetchMock.mockResolvedValueOnce(answer);
   const view = await show('first');

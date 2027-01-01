@@ -125,11 +125,12 @@ export default function LoginScreen() {
                   onSubmitEditing={submit}
                   disabled={loading}
                 />
-                {error || waking ? (
+                {error ? (
                   <View style={styles.notice}>
-                    {error ? <ErrorBanner {...error} /> : <WakingNotice />}
+                    <ErrorBanner {...error} />
                   </View>
                 ) : null}
+                <WakingNotice visible={waking && !error} style={styles.notice} />
                 <View style={error || waking ? styles.buttonAfterNotice : styles.button}>
                   <Button
                     title="Войти"

@@ -8,6 +8,7 @@ import { createGoal, type Goal } from '@/api/goals';
 import { queryKeys } from '@/api/keys';
 import NewGoalScreen from '@/app/goals/new';
 import { goalInput, isWrongAmount } from '@/components/goal/goalFormInput';
+import { Button } from '@/components/ui/Button';
 import { byRole, byText, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
@@ -23,6 +24,9 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 jest.mock('@/api/goals', () => ({ createGoal: jest.fn() }));
+jest.mock('@/components/ui/Button', () => ({
+  Button: jest.fn(jest.requireActual('@/components/ui/Button').Button),
+}));
 
 const create = jest.mocked(createGoal);
 const GOAL = { id: 9, name: 'Велопоход', target_cents: 120050 } as Goal;
@@ -155,7 +159,9 @@ test('два нажатия и Enter: один запрос; после отве
   expect(blocked).toBe(false);
   expect(client.getQueryData(queryKeys.goals.detail(9))).toEqual(GOAL);
   expect(client.getQueryState(queryKeys.goals.list)?.isInvalidated).toBe(true);
-  // Экран ещё закрывается: вторую цель создать нельзя.
+  // Экран ещё закрывается: вторую цель создать нельзя, и ввод заперт.
+  for (const label of [NAME, AMOUNT]) expect(field(container, label).props.editable).toBe(false);
+  expect(isDisabled(button(container, 'Закрыть'))).toBe(true);
   await press(button(container));
   expect(create).toHaveBeenCalledTimes(1);
 });
@@ -194,6 +200,8 @@ test.each([
   expect(create).toHaveBeenCalledTimes(1);
   expect(sees(container, UNKNOWN)).toBe(true);
   expect(isDisabled(button(container))).toBe(true);
+  // Не disabled: в вебе кнопка потеряла бы фокус сразу после нажатия.
+  expect(jest.mocked(Button).mock.lastCall?.[0]).toMatchObject({ disabled: false, blocked: true });
   expect(field(container, NAME).props.value).toBe('Велопоход');
   expect(client.getQueryState(queryKeys.goals.list)?.isInvalidated).toBe(true);
   await act(async () => field(container, AMOUNT).props.onSubmitEditing({ nativeEvent: {} }));

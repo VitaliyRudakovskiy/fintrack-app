@@ -8,6 +8,7 @@ import { queryKeys } from '@/api/keys';
 import { STALE_TIME_MS } from '@/api/queryClient';
 import { getSavings } from '@/api/savings';
 import { SLOW_AFTER_MS, trackRequest } from '@/api/slowRequests';
+import { getTransactions } from '@/api/transactions';
 import HomeScreen from '@/app/(tabs)/index';
 import { returnToScreen, useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
 import { byRole, byText, press } from '@/test-utils/render';
@@ -26,7 +27,7 @@ jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }
 jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
 jest.mock('@/api/savings', () => ({ getSavings: jest.fn() }));
 jest.mock('@/api/goals', () => ({ getGoals: jest.fn() }));
-jest.mock('@/api/transactions', () => ({ getTransactions: async () => [] }));
+jest.mock('@/api/transactions', () => ({ getTransactions: jest.fn() }));
 jest.mock('@/api/categories', () => ({ getCategories: async () => [] }));
 jest.mock('@/api/profiles', () => ({ getProfiles: async () => [] }));
 
@@ -47,6 +48,7 @@ const GOALS = [
 const loadMe = jest.mocked(getMe);
 const loadSavings = jest.mocked(getSavings);
 const loadGoals = jest.mocked(getGoals);
+const loadOperations = jest.mocked(getTransactions);
 const navigate = jest.mocked(router.navigate);
 
 beforeEach(() => {
@@ -55,6 +57,7 @@ beforeEach(() => {
   loadMe.mockReset().mockResolvedValue(ME);
   loadSavings.mockReset().mockResolvedValue(SAVINGS);
   loadGoals.mockReset().mockResolvedValue(GOALS);
+  loadOperations.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -187,18 +190,20 @@ describe.each([
   });
 });
 
-test('жест обновления перечитывает все три адреса, скелетов нет', async () => {
+test('жест обновления перечитывает балансы и операции, скелетов нет', async () => {
   const { container } = await renderScreen(<HomeScreen />);
   const [scroll] = container.queryAll((node) => 'refreshControl' in node.props);
   await act(async () => scroll.props.refreshControl.props.onRefresh());
   await wait(0);
-  for (const load of [loadMe, loadSavings, loadGoals]) expect(load).toHaveBeenCalledTimes(2);
+  for (const load of [loadMe, loadSavings, loadGoals, loadOperations]) {
+    expect(load).toHaveBeenCalledTimes(2);
+  }
   expect(byRole(container, 'progressbar')).toHaveLength(0);
 });
 
 test('возврат на экран перечитывает только устаревшее', async () => {
   await renderScreen(<HomeScreen />);
-  const loads = [loadMe, loadSavings, loadGoals];
+  const loads = [loadMe, loadSavings, loadGoals, loadOperations];
   await wait(STALE_TIME_MS - 1000);
   await returnToScreen();
   for (const request of loads) expect(request).toHaveBeenCalledTimes(1);
@@ -207,15 +212,22 @@ test('возврат на экран перечитывает только ус�
   for (const request of loads) expect(request).toHaveBeenCalledTimes(2);
 });
 
-test('первый ответ задерживается: одно сообщение, при обновлении его нет', async () => {
+test.each([
+  ['баланс', loadMe],
+  ['копилка', loadSavings],
+  ['цели', loadGoals],
+  ['операции', loadOperations],
+])('%s: первый ответ задерживается, одно сообщение до конца загрузки', async (_name, load) => {
   const done = trackRequest();
   const slow = deferred<never>();
-  loadMe.mockReturnValueOnce(slow.promise);
+  (load as jest.Mock).mockReturnValueOnce(slow.promise);
   const { container } = await renderScreen(<HomeScreen />);
   await wait(SLOW_AFTER_MS);
   expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(1);
   await act(async () => slow.reject(new Error('нет сети')));
   await wait(1);
-  expect(byRole(container, 'status')).toHaveLength(0);
+  expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(0);
+  // Сама область остаётся: новую диктор не объявил бы.
+  expect(byRole(container, 'status')).toHaveLength(1);
   await act(async () => done());
 });
