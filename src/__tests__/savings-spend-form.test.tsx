@@ -94,8 +94,9 @@ const sees = (container: TestInstance, text: string) => byText(container, text).
 const isDisabled = (node?: TestInstance) => node?.props.accessibilityState?.disabled === true;
 const line = (container: TestInstance, label: string) =>
   container
-    .queryAll((node) => String(node.props['aria-label']).startsWith(`${label}: `))
-    .map((node) => node.props['aria-label']);
+    .queryAll(() => true)
+    .map(({ props }) => String(props['aria-label'] ?? props.accessibilityLabel))
+    .filter((text) => text.startsWith(`${label}: `));
 const isSavingsMode = (container: TestInstance) =>
   sees(container, 'Из копилки') &&
   byRole(container, 'tab').length === 0 &&

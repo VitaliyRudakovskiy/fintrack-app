@@ -108,9 +108,10 @@ const tap = async (container: TestInstance, ...labels: string[]) => {
 };
 const type = (container: TestInstance) => tap(container, '4', '2', 'Запятая', '7');
 const spoken = (container: TestInstance) =>
-  container.queryAll((node) => String(node.props['aria-label']).startsWith('Мой баланс'))[0].props[
-    'aria-label'
-  ];
+  container
+    .queryAll(() => true)
+    .map(({ props }) => String(props['aria-label'] ?? props.accessibilityLabel))
+    .find((label) => label.startsWith('Мой баланс'));
 
 const chosen = (container: TestInstance, label: string) =>
   button(container, label).props.accessibilityState?.selected === true;

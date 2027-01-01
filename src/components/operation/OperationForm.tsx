@@ -42,6 +42,7 @@ import {
   type FormInput,
 } from './operationDraft';
 import { showRecorded } from './showRecorded';
+import { SourceSheet } from './SourceSheet';
 import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
 import { useOperationMoney } from './useOperationMoney';
 
@@ -90,7 +91,7 @@ export function OperationForm(params: OperationFormProps) {
   );
 
   const today = useToday();
-  const [sheet, setSheet] = useState<'date' | 'category' | null>(null);
+  const [sheet, setSheet] = useState<'date' | 'category' | 'source' | null>(null);
   const closeSheet = () => setSheet(null);
   const [noteFocused, setNoteFocused] = useState(false);
   useBlurOnKeyboardHide(noteFocused);
@@ -160,6 +161,8 @@ export function OperationForm(params: OperationFormProps) {
     void settle(form.send(input));
   };
 
+  // У дохода источник один.
+  const canPickSource = type === 'expense' && !form.locked;
   const date = operation?.body.date ?? draft.pickedDate ?? today;
 
   return (
@@ -204,6 +207,8 @@ export function OperationForm(params: OperationFormProps) {
                   ? balance + (type === 'income' ? cents : -cents)
                   : undefined
               }
+              onPress={canPickSource ? () => setSheet('source') : undefined}
+              showCaret={canPickSource}
             />
           </View>
         </View>
@@ -288,6 +293,15 @@ export function OperationForm(params: OperationFormProps) {
           />
         </View>
       </View>
+      <SourceSheet
+        value={source}
+        amountCents={cents}
+        onSelect={(next) => {
+          if (next !== source) change({ set: 'source', source: next });
+        }}
+        visible={sheet === 'source'}
+        onClose={closeSheet}
+      />
       <CategorySheet
         type={type}
         value={categoryId}

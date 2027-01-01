@@ -31,6 +31,7 @@ export type FormInput = Input<'transaction'> | Input<'savingsSpend'>;
 export type DraftAction =
   | { set: 'amount'; text: string }
   | { set: 'type'; type: TransactionType }
+  | { set: 'source'; source: Source }
   | { set: 'category'; type: TransactionType; id: number }
   | { set: 'date'; date: ISODate | null }
   | { set: 'note'; note: string }
@@ -60,6 +61,8 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
       return { ...draft, amountText: action.text };
     case 'type':
       return draft.source === 'savings' ? draft : { ...draft, type: action.type };
+    case 'source':
+      return { ...draft, source: action.source, type: 'expense' };
     case 'category':
       return { ...draft, categoryByType: { ...draft.categoryByType, [action.type]: action.id } };
     case 'date':
