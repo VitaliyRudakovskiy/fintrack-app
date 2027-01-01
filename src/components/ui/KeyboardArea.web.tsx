@@ -27,17 +27,23 @@ function subscribe(onChange: () => void) {
 const currentInset = () =>
   window.visualViewport ? keyboardInset(window.innerHeight, window.visualViewport) : 0;
 
-/** Область над экранной клавиатурой: сам браузер страницу под неё не уменьшает. */
+const currentHeight = () => window.innerHeight;
+
+/** Область над экранной клавиатурой. Одни браузеры уменьшают под неё страницу, другие нет. */
 export function KeyboardArea({ children, style }: KeyboardAreaProps) {
   const area = useRef<ComponentRef<typeof View>>(null);
   const inset = useSyncExternalStore(subscribe, currentInset, () => 0);
+  const height = useSyncExternalStore(subscribe, currentHeight, () => 0);
+  const lastHeight = useRef(height);
 
   useLayoutEffect(() => {
-    if (inset === 0) return;
+    const shrank = height < lastHeight.current;
+    lastHeight.current = height;
+    if (inset === 0 && !shrank) return;
     const node = area.current as unknown as HTMLElement | null;
     const field = document.activeElement;
     if (field && node?.contains(field)) field.scrollIntoView({ block: 'nearest' });
-  }, [inset]);
+  }, [inset, height]);
 
   return (
     <View ref={area} style={[style, { paddingBottom: inset }]}>

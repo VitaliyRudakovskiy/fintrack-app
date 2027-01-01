@@ -49,7 +49,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing['space-12'],
-    paddingHorizontal: spacing['space-32'],
+    // Шире нельзя: заголовок «За эти даты ничего не нашлось» на 390 стоит в одну строку.
+    paddingHorizontal: spacing['space-8'],
   },
   message: {
     maxWidth: MESSAGE_WIDTH,

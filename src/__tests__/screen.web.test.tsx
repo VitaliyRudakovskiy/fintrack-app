@@ -162,6 +162,30 @@ describe('страница', () => {
     delete host.contains;
   });
 
+  test('KeyboardArea показывает поле, когда под клавиатуру сжалась сама страница', async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 844, offsetTop: 0, scale: 1 });
+    const field = { scrollIntoView: jest.fn() };
+    define('visualViewport', viewport);
+    define('innerHeight', 844);
+    define('document', { activeElement: field });
+    const host = View.prototype as unknown as { contains?: () => boolean };
+    host.contains = () => true;
+    await renderUI(<KeyboardArea>{() => null}</KeyboardArea>);
+    const resize = (height: number) =>
+      act(async () => {
+        viewport.height = height;
+        define('innerHeight', height);
+        viewport.dispatchEvent(new Event('resize'));
+      });
+
+    expect(field.scrollIntoView).not.toHaveBeenCalled();
+    await resize(360);
+    expect(field.scrollIntoView.mock.calls).toEqual([[{ block: 'nearest' }]]);
+    await resize(844);
+    expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+    delete host.contains;
+  });
+
   test('color-scheme страницы равна теме', async () => {
     const style = { colorScheme: '' };
     define('document', { documentElement: { style } });

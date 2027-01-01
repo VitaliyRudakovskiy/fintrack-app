@@ -6,6 +6,7 @@ import { opacity, radius, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 import { textStyle } from '@/theme/typography';
 
+import { framedFieldStyle } from './gestureStyle';
 import { Icon } from './Icon';
 
 const LABEL = 'Заметка';
@@ -70,7 +71,12 @@ export function NoteInput({
           setFocused(false);
           onBlur?.(event);
         }}
-        style={[textStyle('bodyText', fontsLoaded), styles.input, { color: colors.ink }]}
+        style={[
+          textStyle('bodyText', fontsLoaded),
+          styles.input,
+          framedFieldStyle,
+          { color: colors.ink },
+        ]}
       />
       <View style={styles.icon}>
         <Icon name="note-pencil" size={ICON_SIZE} color="ink-3" />
