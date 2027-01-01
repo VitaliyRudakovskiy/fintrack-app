@@ -9,23 +9,29 @@ type CategoryListProps = {
   categories: Category[];
   value: number | null;
   onSelect: (id: number) => void;
+  /** Подпись под названием. */
+  hint?: (category: Category) => string | undefined;
 };
 
-export function CategoryList({ categories, value, onSelect }: CategoryListProps) {
+export function CategoryList({ categories, value, onSelect, hint }: CategoryListProps) {
   const { colors, scheme } = useTheme();
 
   return (
     <View>
-      {categories.map(({ id, name, icon, color }) => (
-        <ListRow
-          key={id}
-          icon={icon}
-          iconColor={color ? categoryColor(color, scheme) : colors['cat-other']}
-          title={name}
-          trailing={id === value ? 'check' : 'none'}
-          onPress={() => onSelect(id)}
-        />
-      ))}
+      {categories.map((category) => {
+        const { id, name, icon, color } = category;
+        return (
+          <ListRow
+            key={id}
+            icon={icon}
+            iconColor={color ? categoryColor(color, scheme) : colors['cat-other']}
+            title={name}
+            subtitle={hint?.(category)}
+            trailing={id === value ? 'check' : 'none'}
+            onPress={() => onSelect(id)}
+          />
+        );
+      })}
     </View>
   );
 }

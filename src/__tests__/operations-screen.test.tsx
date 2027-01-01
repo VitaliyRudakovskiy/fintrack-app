@@ -9,6 +9,7 @@ import { STALE_TIME_MS } from '@/api/queryClient';
 import { SLOW_AFTER_MS, trackRequest } from '@/api/slowRequests';
 import { getTransactions, type Transaction } from '@/api/transactions';
 import OperationsScreen from '@/app/(tabs)/operations';
+import { OperationFiltersProvider } from '@/lib/operationFilters';
 import { returnToScreen, useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
 import { byRole, byText, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
@@ -87,7 +88,12 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-const show = () => renderScreen(<OperationsScreen />);
+const show = () =>
+  renderScreen(
+    <OperationFiltersProvider>
+      <OperationsScreen />
+    </OperationFiltersProvider>,
+  );
 const sees = (container: TestInstance, text: string) => byText(container, text).length > 0;
 const tap = (container: TestInstance, label: string) =>
   press(byRole(container, 'button').find((node) => node.props.accessibilityLabel === label)!);
@@ -114,6 +120,9 @@ test('дни, итоги и подписи строк; строки не наж�
   }
   expect(byRole(container, 'button').map((node) => node.props.accessibilityLabel)).toEqual([
     'Декабрь',
+    'Тип',
+    'Категория',
+    'Кто',
   ]);
   expect(load.mock.calls[0][0]).toEqual({
     from: '2026-12-01',
@@ -177,7 +186,7 @@ test('обновление не удалось: прежний список и �
 });
 
 test('возврат на экран перечитывает только устаревшее', async () => {
-  await renderScreen(<OperationsScreen />);
+  await show();
   const loads = [load, loadCategories, loadProfiles];
   await wait(STALE_TIME_MS - 1000);
   await returnToScreen();
@@ -191,7 +200,7 @@ test('первый ответ задерживается: одно сообще�
   const done = trackRequest();
   const slow = deferred<never>();
   loadCategories.mockReturnValueOnce(slow.promise);
-  const { container } = await renderScreen(<OperationsScreen />);
+  const { container } = await show();
   await wait(SLOW_AFTER_MS);
   expect(byText(container, 'Сервер запускается, это займёт до минуты')).toHaveLength(1);
   await act(async () => slow.reject(new Error('нет сети')));

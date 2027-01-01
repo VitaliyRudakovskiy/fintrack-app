@@ -15,6 +15,7 @@ import { RefreshScrollView } from '@/components/ui/RefreshScrollView';
 import { Skeleton, SkeletonRows } from '@/components/ui/Skeleton';
 import { TransactionRow } from '@/components/ui/TransactionRow';
 import { formatDay, type ISODate, type Period } from '@/lib/dates';
+import type { filterQuery } from '@/lib/operationFilters';
 import { groupByDay, operationSubtitle, type DaySection } from '@/lib/operations';
 import { useToday } from '@/lib/useToday';
 import { spacing } from '@/theme/layout';
@@ -71,9 +72,12 @@ function renderItem(
   );
 }
 
-export function OperationList({ from, to }: Period) {
+type OperationListProps = Period & { filters: ReturnType<typeof filterQuery> };
+
+export function OperationList({ from, to, filters }: OperationListProps) {
   const today = useToday();
-  const list = useTransactionPages({ from, to });
+  const list = useTransactionPages({ from, to, ...filters });
+  const filtered = Object.keys(filters).length > 0;
   const categories = useQuery({
     queryKey: queryKeys.categories,
     queryFn: ({ signal }) => getCategories(signal),
@@ -122,7 +126,7 @@ export function OperationList({ from, to }: Period) {
           <RefreshScrollView {...props} refreshing={refreshing} onRefresh={onRefresh} />
         )}
         ListEmptyComponent={
-          ready ? (
+          ready && filtered ? undefined : ready ? (
             <EmptyState
               icon="list-bullets"
               title="Здесь появятся расходы и доходы"
