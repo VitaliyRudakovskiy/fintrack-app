@@ -186,7 +186,13 @@ test('двойное нажатие: одна отправка, дата по М
   }
   expect(byRole(container, 'tab').every(isDisabled)).toBe(true);
   expect(button(container, RECORD).props.accessibilityState).toMatchObject({ busy: true });
-  expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(true);
+  // Форма держит два вида операций, и закрытие блокирует любой из них.
+  expect(
+    jest
+      .mocked(usePreventRemove)
+      .mock.calls.slice(-2)
+      .some(([blocked]) => blocked),
+  ).toBe(true);
   expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
   expect(router.back).not.toHaveBeenCalled();
 
@@ -497,13 +503,4 @@ describe('доход', () => {
     await switchTo(container, 'Доход');
     expect(sees(container, REFUSED)).toBe(false);
   });
-});
-
-test('трата из копилки пока недоступна: кнопки записи нет', async () => {
-  mockParams = { source: 'savings' };
-  const { container } = await show();
-  expect(sees(container, 'Из копилки')).toBe(true);
-  expect(byRole(container, 'button').map((node) => node.props.accessibilityLabel)).toEqual([
-    'Закрыть',
-  ]);
 });

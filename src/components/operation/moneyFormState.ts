@@ -1,21 +1,24 @@
 import { ApiError } from '@/api/client';
 import { NotSentError, type MoneyState } from '@/api/useMoneyMutation';
 
-export type FormKind = 'transaction' | 'savingsDeposit';
+export type FormKind = 'transaction' | 'savingsSpend' | 'savingsDeposit';
 
 /** retry: отправить ещё раз; leave: забыть операцию и проверить список; open: другая форма. */
 type BannerAction = { label: string; kind: 'retry' | 'leave' | 'open' };
 
 export type MoneyBanner = { text: string; action?: BannerAction } | null;
 
+const OPERATION = {
+  refused: 'Не удалось записать. Проверьте данные',
+  recorded: 'Операция, вероятно, уже записана. Проверьте список операций',
+  expired: 'Прошлую операцию повторить уже нельзя. Проверьте список операций',
+  pending: 'Сначала завершите пополнение копилки. Эта операция не отправлена.',
+  leave: 'Открыть операции',
+} as const;
+
 const TEXTS = {
-  transaction: {
-    refused: 'Не удалось записать. Проверьте данные',
-    recorded: 'Операция, вероятно, уже записана. Проверьте список операций',
-    expired: 'Прошлую операцию повторить уже нельзя. Проверьте список операций',
-    pending: 'Сначала завершите пополнение копилки. Эта операция не отправлена.',
-    leave: 'Открыть операции',
-  },
+  transaction: OPERATION,
+  savingsSpend: OPERATION,
   savingsDeposit: {
     refused: 'Не удалось пополнить. Попробуйте ещё раз',
     recorded: 'Пополнение, вероятно, уже записано. Проверьте накопления',

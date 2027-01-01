@@ -3,7 +3,12 @@ import type { ISODate } from '@/lib/dates';
 import { toAmountText } from '@/lib/money';
 import type { PendingOperation } from '@/lib/pendingOperationStorage';
 
+/** Чьи деньги: личный баланс или общая копилка. */
+export type Source = 'personal' | 'savings';
+
 export type Draft = {
+  source: Source;
+  /** Из копилки только расход. */
   type: TransactionType;
   /** Текст в формате applyKey. */
   amountText: string;
@@ -16,8 +21,12 @@ export type Draft = {
 };
 
 /** Операции, которые показывает эта форма. */
-export type FormOperation = Extract<PendingOperation, { kind: 'transaction' }>;
-export type FormBody = FormOperation['body'];
+export type FormOperation = Extract<PendingOperation, { kind: 'transaction' | 'savingsSpend' }>;
+type Input<K extends FormOperation['kind']> = Pick<
+  Extract<FormOperation, { kind: K }>,
+  'kind' | 'body'
+>;
+export type FormInput = Input<'transaction'> | Input<'savingsSpend'>;
 
 export type DraftAction =
   | { set: 'amount'; text: string }
@@ -28,9 +37,13 @@ export type DraftAction =
   /** Показать операцию, которую отправлял не этот экран. */
   | { set: 'operation'; operation: FormOperation };
 
-export function initialDraft({ type }: { type?: string }): Draft {
+type Params = { source?: string; type?: string };
+
+export function initialDraft({ source, type }: Params): Draft {
+  const savings = source === 'savings';
   return {
-    type: type === 'income' ? 'income' : 'expense',
+    source: savings ? 'savings' : 'personal',
+    type: type === 'income' && !savings ? 'income' : 'expense',
     amountText: '',
     pickedDate: null,
     note: '',
@@ -38,12 +51,15 @@ export function initialDraft({ type }: { type?: string }): Draft {
   };
 }
 
+const typeOf = (input: FormInput): TransactionType =>
+  input.kind === 'transaction' ? input.body.type : 'expense';
+
 export function draftReducer(draft: Draft, action: DraftAction): Draft {
   switch (action.set) {
     case 'amount':
       return { ...draft, amountText: action.text };
     case 'type':
-      return { ...draft, type: action.type };
+      return draft.source === 'savings' ? draft : { ...draft, type: action.type };
     case 'category':
       return { ...draft, categoryByType: { ...draft.categoryByType, [action.type]: action.id } };
     case 'date':
@@ -51,26 +67,29 @@ export function draftReducer(draft: Draft, action: DraftAction): Draft {
     case 'note':
       return { ...draft, note: action.note };
     case 'operation': {
-      const { amount_cents, type, category_id, date, note = '' } = action.operation.body;
+      const { kind, body } = action.operation;
+      const type = typeOf(action.operation);
       return {
+        source: kind === 'savingsSpend' ? 'savings' : 'personal',
         type,
-        amountText: toAmountText(amount_cents),
-        pickedDate: date,
-        note,
-        categoryByType: { ...draft.categoryByType, [type]: category_id },
+        amountText: toAmountText(body.amount_cents),
+        pickedDate: body.date,
+        note: body.note ?? '',
+        categoryByType: { ...draft.categoryByType, [type]: body.category_id },
       };
     }
   }
 }
 
 /** false: операция не та, что отправил этот экран, и его ввод к ней не относится. */
-export function isSameBody(sent: FormBody | null, body: FormBody): boolean {
+export function isSameInput(sent: FormInput | null, operation: FormInput): boolean {
   return (
     sent !== null &&
-    sent.type === body.type &&
-    sent.amount_cents === body.amount_cents &&
-    sent.category_id === body.category_id &&
-    sent.date === body.date &&
-    sent.note === body.note
+    sent.kind === operation.kind &&
+    typeOf(sent) === typeOf(operation) &&
+    sent.body.amount_cents === operation.body.amount_cents &&
+    sent.body.category_id === operation.body.category_id &&
+    sent.body.date === operation.body.date &&
+    sent.body.note === operation.body.note
   );
 }

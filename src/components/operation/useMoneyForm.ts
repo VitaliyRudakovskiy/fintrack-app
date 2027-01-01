@@ -11,6 +11,7 @@ import { useBlockClose } from './useBlockClose';
 
 const PLACES = {
   transaction: { list: '/operations', other: '/deposit' },
+  savingsSpend: { list: '/operations', other: '/deposit' },
   savingsDeposit: { list: '/savings', other: '/operation/new' },
 } as const satisfies Record<FormKind, Record<string, string>>;
 

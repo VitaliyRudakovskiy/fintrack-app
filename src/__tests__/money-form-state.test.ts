@@ -18,7 +18,7 @@ const NO_RESPONSE = {
   action: { label: 'Повторить', kind: 'retry' },
 };
 
-describe.each(['transaction', 'savingsDeposit'] as const)('%s', (kind) => {
+describe.each(['transaction', 'savingsSpend', 'savingsDeposit'] as const)('%s', (kind) => {
   test.each([IDLE, state('sending'), state('done')])('$status: полосы нет', (current) => {
     expect(moneyBanner(kind, current)).toBeNull();
     // Прежний отказ не висит, пока идёт новая отправка.

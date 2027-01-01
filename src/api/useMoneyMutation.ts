@@ -277,6 +277,13 @@ async function send(
   return { state: { status: 'done', operation, error: null, data }, refresh: true };
 }
 
+/** Форма, которая пишет операции двух видов, должна увидеть и запись соседнего вида. */
+function reveal(read: PendingRead & { status: 'ok' }): void {
+  const { kind, profileId } = read.operation;
+  const slot = slots.get(`${kind}:${profileId}`);
+  if (slot?.listeners.size) publish(slot, stateFromRead(slot, read));
+}
+
 async function submitTo<K extends MoneyKind>(
   slot: Slot,
   kind: K,
@@ -303,7 +310,9 @@ async function submitTo<K extends MoneyKind>(
     const read = await readStored();
     if (read.status === 'unavailable') return { state: notSent('storage') };
     if (read.status === 'ok' && read.operation.profileId === profileId) {
-      const state = read.operation.kind === kind ? stateFromRead(slot, read) : before;
+      const own = read.operation.kind === kind;
+      const state = own ? stateFromRead(slot, read) : before;
+      if (!own) reveal(read);
       return { state, result: notSent('pending') };
     }
     if (!isCurrentProfile()) return { state: notSent('noProfile') };

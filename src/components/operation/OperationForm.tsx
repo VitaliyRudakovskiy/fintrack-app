@@ -1,8 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { queryKeys } from '@/api/keys';
+import { getSavings } from '@/api/savings';
 import { useMe } from '@/api/useMe';
 import { useOrderedCategories } from '@/api/useOrderedCategories';
 import { useRetry } from '@/api/useRetry';
@@ -30,12 +31,12 @@ import { NoCategories } from './NoCategories';
 import {
   draftReducer,
   initialDraft,
-  isSameBody,
+  isSameInput,
   type DraftAction,
-  type FormBody,
+  type FormInput,
 } from './operationDraft';
 import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
-import { useMoneyForm } from './useMoneyForm';
+import { useOperationMoney } from './useOperationMoney';
 
 const TILES = 7;
 const TILE_HEIGHT = 70;
@@ -46,23 +47,38 @@ const TYPES = [
 ] as const;
 const RECORD = { expense: 'Записать расход', income: 'Записать доход' } as const;
 
+/** Из адреса; действуют только при открытии. */
 type OperationFormProps = {
-  /** Из адреса; действует только при открытии. */
+  source?: string;
   type?: string;
 };
 
-/** Запись расхода или дохода. */
-export function OperationForm({ type: initialType }: OperationFormProps) {
+/** Запись расхода, дохода или траты из копилки. */
+export function OperationForm(params: OperationFormProps) {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
-  const [draft, dispatch] = useReducer(draftReducer, { type: initialType }, initialDraft);
-  const { type, amountText } = draft;
+  const [draft, dispatch] = useReducer(draftReducer, params, initialDraft);
+  const { source, type, amountText } = draft;
+  const fromSavings = source === 'savings';
   const { data: me, isError: meFailed, refetch: refetchMe } = useMe();
   const { categories, isPending, isError: categoriesFailed } = useOrderedCategories(type);
-  const form = useMoneyForm('transaction', me?.id ?? null);
+  const {
+    data: savings,
+    isError: savingsFailed,
+    refetch: refetchSavings,
+  } = useQuery({
+    queryKey: queryKeys.savings,
+    queryFn: ({ signal }) => getSavings(signal),
+    enabled: fromSavings,
+  });
+  const form = useOperationMoney(source, me?.id ?? null);
   const reloadCategories = () => queryClient.refetchQueries({ queryKey: queryKeys.categories });
   const { retrying, retry } = useRetry(() =>
-    Promise.all([me ? null : refetchMe(), categories ? null : reloadCategories()]),
+    Promise.all([
+      me ? null : refetchMe(),
+      categories ? null : reloadCategories(),
+      savings || !fromSavings ? null : refetchSavings(),
+    ]),
   );
 
   const today = useToday();
@@ -70,14 +86,17 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
   const closeSheet = () => setSheet(null);
   const [noteFocused, setNoteFocused] = useState(false);
   useBlurOnKeyboardHide(noteFocused);
-  const [sent, setSent] = useState<FormBody | null>(null);
-  const [restoredKey, setRestoredKey] = useState<string>();
+  const [sent, setSent] = useState<FormInput | null>(null);
+  const [shownKey, setShownKey] = useState<string>();
 
-  const { restored } = form;
-  if (restored?.kind === 'transaction' && restored.key !== restoredKey) {
-    setRestoredKey(restored.key);
+  const { operation } = form;
+  if (operation && operation.key !== shownKey) {
+    setShownKey(operation.key);
     // Свой ввод не трогать: «сегодня» в нём должно остаться сегодняшним днём.
-    if (!isSameBody(sent, restored.body)) dispatch({ set: 'operation', operation: restored });
+    if (!isSameInput(sent, operation)) {
+      dispatch({ set: 'operation', operation });
+      setSheet(null);
+    }
   }
 
   const change = (action: DraftAction) => {
@@ -96,59 +115,74 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
   const categoryId = draft.categoryByType[type];
   // Категорию могли удалить, пока форма открыта.
   const category = categories?.find(({ id }) => id === categoryId);
-  const failed = retrying || (meFailed && !me) || (categoriesFailed && !categories);
+  const balance = fromSavings ? savings?.balance_cents : me?.balance_cents;
+  const failed =
+    retrying ||
+    (meFailed && !me) ||
+    (categoriesFailed && !categories) ||
+    // Без суммы копилки записать можно, поэтому полоса самой операции важнее.
+    (fromSavings && savingsFailed && !savings && !form.banner);
 
   const record = async () => {
     if (!category) return;
     const note = draft.note.trim();
-    const body: FormBody = {
+    const body = {
       amount_cents: cents,
-      type,
       category_id: category.id,
       // Не today: экран мог ещё не заметить полночь.
       date: draft.pickedDate ?? minskToday(new Date()),
       ...(note ? { note } : null),
     };
-    setSent(body);
-    const { status } = await form.send({ body });
+    const input: FormInput = fromSavings
+      ? { kind: 'savingsSpend', body }
+      : { kind: 'transaction', body: { ...body, type } };
+    setSent(input);
+    const { status } = await form.send(input);
     if (status === 'failed') void reloadCategories();
   };
 
-  const { operation } = form;
-  const sentDate = operation?.kind === 'transaction' ? operation.body.date : null;
-  const date = sentDate ?? draft.pickedDate ?? today;
+  const date = operation?.body.date ?? draft.pickedDate ?? today;
 
   return (
     <MoneyFormLayout
-      topColor="personal"
+      topColor={source}
       top={
-        <View style={[styles.top, { backgroundColor: colors.personal }]}>
-          <ScreenHeader left="close" color="on-personal" leftDisabled={form.closeBlocked}>
-            <View style={styles.types}>
-              <SegmentedControl
-                variant="personal"
-                options={TYPES}
-                value={type}
-                onChange={(next) => change({ set: 'type', type: next })}
-                disabled={form.locked}
-              />
-            </View>
-          </ScreenHeader>
+        <View style={[styles.top, { backgroundColor: colors[source] }]}>
+          {fromSavings ? (
+            <ScreenHeader
+              left="close"
+              title="Из копилки"
+              color="on-savings"
+              leftDisabled={form.closeBlocked}
+            />
+          ) : (
+            <ScreenHeader left="close" color="on-personal" leftDisabled={form.closeBlocked}>
+              <View style={styles.types}>
+                <SegmentedControl
+                  variant="personal"
+                  options={TYPES}
+                  value={type}
+                  onChange={(next) => change({ set: 'type', type: next })}
+                  disabled={form.locked}
+                />
+              </View>
+            </ScreenHeader>
+          )}
           <View style={styles.amount}>
             <AmountText
               variant="amountInput"
-              color="on-personal"
+              color={`on-${source}`}
               align="center"
               text={amountText}
             />
             <BalanceChange
               variant="inline"
-              tone="personal"
-              label="Мой баланс"
-              fromCents={me?.balance_cents}
+              tone={source}
+              label={fromSavings ? 'Общая копилка' : 'Мой баланс'}
+              fromCents={balance}
               toCents={
-                me && form.showsNext
-                  ? me.balance_cents + (type === 'income' ? cents : -cents)
+                balance !== undefined && form.showsNext
+                  ? balance + (type === 'income' ? cents : -cents)
                   : undefined
               }
             />

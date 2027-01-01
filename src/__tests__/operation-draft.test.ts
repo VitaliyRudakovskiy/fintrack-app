@@ -1,12 +1,13 @@
 import {
   draftReducer,
   initialDraft,
-  isSameBody,
+  isSameInput,
   type Draft,
-  type FormBody,
+  type FormInput,
 } from '@/components/operation/operationDraft';
 
 const EXPENSE: Draft = {
+  source: 'personal',
   type: 'expense',
   amountText: '42,7',
   pickedDate: '2026-12-27',
@@ -15,11 +16,14 @@ const EXPENSE: Draft = {
 };
 
 test.each([
-  [{}, 'expense'],
-  [{ type: 'income' }, 'income'],
-  [{ type: 'abc' }, 'expense'],
-])('начало по адресу %j: %s', (params, type) => {
+  [{}, 'personal', 'expense'],
+  [{ type: 'income' }, 'personal', 'income'],
+  [{ type: 'abc', source: 'abc' }, 'personal', 'expense'],
+  [{ source: 'savings' }, 'savings', 'expense'],
+  [{ source: 'savings', type: 'income' }, 'savings', 'expense'],
+])('начало по адресу %j: %s, %s', (params, source, type) => {
   expect(initialDraft(params)).toEqual({
+    source,
     type,
     amountText: '',
     pickedDate: null,
@@ -49,6 +53,7 @@ test('прежняя операция заменяет ввод вместе с 
     },
   });
   expect(draft).toEqual({
+    source: 'personal',
     type: 'income',
     amountText: '2100,00',
     pickedDate: '2026-12-31',
@@ -64,15 +69,39 @@ test('выбор сегодняшнего дня снова следует за 
   });
 });
 
-test('своя операция узнаётся по всем полям', () => {
-  const body: FormBody = {
-    amount_cents: 4270,
+test('трата из копилки переводит форму в её режим, где типа нет', () => {
+  const draft = draftReducer(
+    { ...EXPENSE, type: 'income' },
+    {
+      set: 'operation',
+      operation: {
+        kind: 'savingsSpend',
+        key: 'aaaaaaaa-0000-4000-8000-000000000001',
+        profileId: 1,
+        createdAt: 1,
+        body: { amount_cents: 500, category_id: 3, date: '2026-12-31', note: 'Лампы' },
+      },
+    },
+  );
+  expect(draft).toEqual({
+    source: 'savings',
     type: 'expense',
-    category_id: 2,
-    date: '2026-12-31',
-  };
-  expect(isSameBody(null, body)).toBe(false);
-  expect(isSameBody({ ...body }, body)).toBe(true);
+    amountText: '5,00',
+    pickedDate: '2026-12-31',
+    note: 'Лампы',
+    categoryByType: { expense: 3, income: null },
+  });
+  expect(draftReducer(draft, { set: 'type', type: 'income' })).toBe(draft);
+});
+
+test('своя операция узнаётся по виду и всем полям', () => {
+  const body = { amount_cents: 4270, category_id: 2, date: '2026-12-31' };
+  const spend: FormInput = { kind: 'savingsSpend', body };
+  const expense: FormInput = { kind: 'transaction', body: { ...body, type: 'expense' } };
+  expect(isSameInput(null, expense)).toBe(false);
+  expect(isSameInput({ ...expense }, expense)).toBe(true);
+  expect(isSameInput({ ...spend }, spend)).toBe(true);
+  expect(isSameInput(spend, expense)).toBe(false);
   for (const other of [
     { amount_cents: 1 },
     { type: 'income' as const },
@@ -80,6 +109,8 @@ test('своя операция узнаётся по всем полям', () =
     { date: '2026-12-30' },
     { note: 'Обед' },
   ]) {
-    expect(isSameBody({ ...body, ...other }, body)).toBe(false);
+    expect(isSameInput({ kind: 'transaction', body: { ...expense.body, ...other } }, expense)).toBe(
+      false,
+    );
   }
 });
