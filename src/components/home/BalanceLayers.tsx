@@ -18,6 +18,7 @@ import { MoneyLayer } from '@/components/ui/MoneyLayer';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatHeader } from '@/lib/dates';
 import { spokenMoney } from '@/lib/money';
+import { salaryLine } from '@/lib/salaryLine';
 import { useToday } from '@/lib/useToday';
 import { opacity, radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -35,6 +36,7 @@ const TEXT_GAP = 2;
 const HERO_MIN = 24;
 const HERO = { width: 220, height: 62 };
 const AMOUNT = { width: 140, height: 31 };
+const SALARY = { width: 230, height: 20 };
 const GOALS_LABEL = { width: 60, height: 20 };
 
 const openSavings = () => router.navigate('/savings');
@@ -44,6 +46,8 @@ export function PersonalLayer() {
   const { data: me, isError, refetch } = useMe();
   const { retrying, retry } = useRetry(refetch);
   const failed = isError || retrying;
+  const line =
+    me && salaryLine({ salaryDates: me.salary_dates, today, balanceCents: me.balance_cents });
 
   return (
     <MoneyLayer tone="personal">
@@ -74,6 +78,17 @@ export function PersonalLayer() {
             />
           ) : failed ? null : (
             <Skeleton {...HERO} tone="personal" />
+          )}
+          {line ? (
+            <View style={styles.salary}>
+              <AppText variant="labelText" color="on-personal-2">
+                {line}
+              </AppText>
+            </View>
+          ) : me || failed ? null : (
+            <View style={styles.salary}>
+              <Skeleton {...SALARY} tone="personal" />
+            </View>
           )}
         </View>
       </View>
@@ -239,6 +254,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: TEXT_GAP,
+  },
+  salary: {
+    marginTop: spacing['space-4'] - TEXT_GAP,
   },
   row: {
     flexDirection: 'row',

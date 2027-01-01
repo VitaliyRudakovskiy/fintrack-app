@@ -27,7 +27,13 @@ jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
 jest.mock('@/api/savings', () => ({ getSavings: jest.fn() }));
 jest.mock('@/api/goals', () => ({ getGoals: jest.fn() }));
 
-const ME = { id: 1, name: 'Анна', color: '#8A3B5C', balance_cents: 128450 } as Profile;
+const ME = {
+  id: 1,
+  name: 'Анна',
+  color: '#8A3B5C',
+  balance_cents: 128450,
+  salary_dates: [5, 20],
+} as Profile;
 const SAVINGS = { balance_cents: 345000, updated_at: '' };
 const GOALS = [
   { id: 1, status: 'active', current_cents: 230000 },
@@ -68,6 +74,7 @@ test('дата по Минску, подписи и суммы', async () => {
     'Среда, 30 декабря',
     'Мой баланс, BYN',
     BALANCE,
+    'Зарплата через 6 дней, 5 января',
     'Общая копилка',
     COINS,
     '2 цели',
@@ -95,6 +102,13 @@ test('отрицательный баланс со знаком', async () => {
   loadMe.mockResolvedValue({ ...ME, balance_cents: -12040 });
   const { container } = await renderScreen(<HomeScreen />);
   expect(sees(container, '−120,40')).toBe(true);
+});
+
+test('дней зарплаты нет: строки под суммой нет', async () => {
+  loadMe.mockResolvedValue({ ...ME, salary_dates: [] });
+  const { container } = await renderScreen(<HomeScreen />);
+  expect(sees(container, BALANCE)).toBe(true);
+  expect(container.queryAll((node) => /Зарплата/.test(node.children.join('')))).toHaveLength(0);
 });
 
 test('без активных целей суммы нет, слой ведёт в «Накопления»', async () => {

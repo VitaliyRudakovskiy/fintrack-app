@@ -206,7 +206,9 @@ test('запись расхода: пока идёт отправка, «Наз�
   let finish = (_result: unknown) => {};
   mockRequest.mockImplementation((method, path) => {
     if (method === 'POST') return new Promise((resolve) => (finish = resolve));
-    if (path === '/auth/me') return Promise.resolve({ id: 1, name: 'Анна', balance_cents: 100 });
+    if (path === '/auth/me') {
+      return Promise.resolve({ id: 1, name: 'Анна', balance_cents: 100, salary_dates: [] });
+    }
     if (path === '/categories') return Promise.resolve([{ id: 1, name: 'Кафе', type: 'expense' }]);
     return Promise.resolve([]);
   });
