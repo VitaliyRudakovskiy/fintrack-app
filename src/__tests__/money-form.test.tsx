@@ -65,9 +65,15 @@ test('операция записана: форма заперта, даже е�
 
 test('новая отправка сразу убирает прежний отказ', async () => {
   await show(IDLE);
-  submit.mockResolvedValueOnce({ ...IDLE, status: 'failed', error: new NotSentError('pending') });
+  submit.mockResolvedValueOnce({
+    ...IDLE,
+    status: 'failed',
+    error: new NotSentError('pending', 'transaction'),
+  });
   await act(async () => void (await form.send(INPUT)));
   expect(form.banner?.actionLabel).toBe('Открыть');
+  await act(async () => form.banner?.onAction?.());
+  expect(jest.mocked(router.replace).mock.calls).toEqual([['/operation/new']]);
   submit.mockReturnValueOnce(new Promise(() => {}));
   await act(async () => void form.send(INPUT));
   expect(form.banner).toBeNull();

@@ -37,11 +37,14 @@ export type MoneyState = {
 /** Запрос не отправлен. */
 export class NotSentError extends Error {
   readonly reason: NotSentReason;
+  /** Для pending: какую операцию надо завершить сначала. */
+  readonly pendingKind?: MoneyKind;
 
-  constructor(reason: NotSentReason) {
+  constructor(reason: NotSentReason, pendingKind?: MoneyKind) {
     super(`Not sent: ${reason}`);
     this.name = 'NotSentError';
     this.reason = reason;
+    this.pendingKind = pendingKind;
   }
 }
 
@@ -135,8 +138,9 @@ function sending(operation: PendingOperation | null): MoneyState {
   return { status: 'sending', operation, error: null, data: null };
 }
 
-function notSent(reason: NotSentReason): MoneyState {
-  return { status: 'failed', operation: null, error: new NotSentError(reason), data: null };
+function notSent(reason: NotSentReason, pendingKind?: MoneyKind): MoneyState {
+  const error = new NotSentError(reason, pendingKind);
+  return { status: 'failed', operation: null, error, data: null };
 }
 
 /** Незавершённая операция профиля, кроме тех, что завершились, но не удалились. */
@@ -300,7 +304,7 @@ async function submitTo<K extends MoneyKind>(
   return exclusive(slot, async () => {
     if (isUnfinished(slot.state)) {
       await restoresSettled(profileId);
-      if (isUnfinished(slot.state)) return { state: slot.state, result: notSent('pending') };
+      if (isUnfinished(slot.state)) return { state: slot.state, result: notSent('pending', kind) };
     }
     const before = slot.state;
     publish(slot, sending(null));
@@ -312,7 +316,7 @@ async function submitTo<K extends MoneyKind>(
       const own = read.operation.kind === kind;
       const state = own ? stateFromRead(slot, read) : before;
       if (!own) reveal(read);
-      return { state, result: notSent('pending') };
+      return { state, result: notSent('pending', read.operation.kind) };
     }
     if (!isCurrentProfile()) return { state: notSent('noProfile') };
 

@@ -1,91 +1,159 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { getGoals } from '@/api/goals';
 import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
 import { useMe } from '@/api/useMe';
 import { useRetry } from '@/api/useRetry';
+import {
+  depositInput,
+  depositReducer,
+  initialDeposit,
+  isShown,
+  lostGoal,
+  type DepositAction,
+  type DepositParams,
+} from '@/components/deposit/depositDraft';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { BalanceChange } from '@/components/ui/BalanceChange';
+import { Chip, ChipRow } from '@/components/ui/Chip';
 import { LoadError } from '@/components/ui/LoadError';
 import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
 import { NoteInput } from '@/components/ui/NoteInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
-import { parseMoney, toAmountText } from '@/lib/money';
+import { activeGoals } from '@/lib/goals';
+import { parseMoney } from '@/lib/money';
 import { spacing } from '@/theme/layout';
 
 import { MoneyFormLayout } from './MoneyFormLayout';
-import { useMoneyForm } from './useMoneyForm';
+import { LOST_GOAL, refusedGoal } from './moneyFormState';
+import { useDepositMoney } from './useDepositMoney';
+import { useEntryLayout } from './useEntryLayout';
 
 const LAYER_HEIGHT = 60;
 const LAYER_SIDES = 18;
 const GAP = 14;
+const COMPACT_GAP = 10;
+/** Поля ряда чипов под обводку фокуса. */
+const CHIPS_OUTSET = -spacing['space-4'];
 
-export function DepositForm() {
+/** Пополнение копилки или цели с личного баланса. Параметры из адреса действуют при открытии. */
+export function DepositForm(params: DepositParams) {
+  const [draft, dispatch] = useReducer(depositReducer, params, initialDeposit);
+  const { recipient, lost } = draft;
+  const toSavings = recipient === 'savings';
+
   const me = useMe();
   const savings = useQuery({
     queryKey: queryKeys.savings,
     queryFn: ({ signal }) => getSavings(signal),
   });
-  const form = useMoneyForm('savingsDeposit', me.data?.id ?? null);
+  const goals = useQuery({
+    queryKey: queryKeys.goals.list,
+    queryFn: ({ signal }) => getGoals(signal),
+  });
+  const form = useDepositMoney(recipient, me.data?.id ?? null);
   const { retrying, retry } = useRetry(() =>
-    Promise.all([me, savings].map(({ data, refetch }) => (data ? null : refetch()))),
+    Promise.all(
+      [me, savings, goals].map(({ data, isError, refetch }) =>
+        data && !isError ? null : refetch(),
+      ),
+    ),
   );
 
-  const [amount, setAmount] = useState('');
-  const [note, setNote] = useState('');
+  const layout = useEntryLayout();
+  const compact = layout.variant !== 'regular';
   const [noteFocused, setNoteFocused] = useState(false);
-  const [restoredKey, setRestoredKey] = useState<string>();
+  const [shownKey, setShownKey] = useState<string>();
 
-  const { restored } = form;
-  if (restored?.kind === 'savingsDeposit' && restored.key !== restoredKey) {
-    setRestoredKey(restored.key);
-    setAmount(toAmountText(restored.body.amount_cents));
-    setNote(restored.body.note ?? '');
+  const { operation } = form;
+  if (operation && operation.key !== shownKey) {
+    setShownKey(operation.key);
+    if (!isShown(draft, operation)) dispatch({ set: 'operation', operation });
   }
 
-  const cents = parseMoney(amount) ?? 0;
+  // У запертой формы цель прежняя, что бы с ней ни случилось: повтор уйдёт в неё же.
+  const nowLost =
+    form.locked || typeof recipient !== 'number'
+      ? null
+      : (refusedGoal(form.refusal) ??
+        lostGoal(recipient, goals.data, !goals.isFetching && !goals.isError));
+  if (nowLost) dispatch({ set: 'lost', lost: nowLost });
+
+  const change = (action: DepositAction) => {
+    if (form.locked) return;
+    dispatch(action);
+    form.clearRefusal();
+  };
+
+  const cents = parseMoney(draft.amountText) ?? 0;
+  const input = depositInput(draft);
+  const goal = goals.data?.find(({ id }) => id === recipient);
+  // Прежний список о выбранной цели может ещё не знать.
+  const goalsFailed = goals.isError && (!goals.data || (typeof recipient === 'number' && !goal));
   const meFailed = me.isError && !me.data;
   const savingsFailed = savings.isError && !savings.data;
 
-  const deposit = () => {
-    const text = note.trim();
-    void form.send({ body: { amount_cents: cents, ...(text ? { note: text } : null) } });
-  };
-
   return (
     <MoneyFormLayout
+      layout={layout}
       top={
         <View>
           <ScreenHeader left="close" title="Пополнить" leftDisabled={form.closeBlocked} />
           <View style={styles.amount}>
-            <AmountText variant="amountInput" align="center" text={amount} />
+            <AmountText
+              variant={compact ? 'amountHero' : 'amountInput'}
+              align="center"
+              text={draft.amountText}
+            />
           </View>
         </View>
       }
-      banner={form.banner}
+      banner={lost ? { message: LOST_GOAL[lost] } : form.banner}
       keypad={
         noteFocused
           ? undefined
           : {
-              value: amount,
-              onChange: (next) => {
-                setAmount(next);
-                form.clearRefusal();
-              },
+              value: draft.amountText,
+              onChange: (text) => change({ set: 'amount', text }),
               disabled: form.locked,
             }
       }
       button={{
-        title: cents === 0 ? 'Введите сумму' : 'Пополнить копилку',
-        onPress: deposit,
+        title: cents === 0 ? 'Введите сумму' : toSavings ? 'Пополнить копилку' : 'Пополнить цель',
+        onPress: () => {
+          if (input) void form.send(input);
+        },
         loading: form.sending,
-        disabled: !form.sending && (form.locked || cents === 0 || !me.data),
+        disabled: !form.sending && (form.locked || !input || !me.data || (!toSavings && !goal)),
       }}
     >
-      <View style={styles.content}>
+      <View style={[styles.content, compact && styles.compact]}>
+        <View role="group" aria-label="Куда" style={styles.chips}>
+          <ChipRow>
+            <Chip
+              key="savings"
+              label="Копилка"
+              tone="savings"
+              selected={toSavings}
+              disabled={form.locked}
+              onPress={() => change({ set: 'recipient', recipient: 'savings' })}
+            />
+            {activeGoals(goals.data ?? []).map(({ id, name }) => (
+              <Chip
+                key={id}
+                label={name}
+                tone="goal"
+                selected={id === recipient}
+                disabled={form.locked}
+                onPress={() => change({ set: 'recipient', recipient: id })}
+              />
+            ))}
+          </ChipRow>
+        </View>
         <LayerStack roundedTop roundedBottom>
           <Balance
             tone="personal"
@@ -94,24 +162,32 @@ export function DepositForm() {
             change={form.showsNext ? -cents : undefined}
             failed={meFailed}
           />
-          <Balance
-            tone="savings"
-            label="Копилка"
-            cents={savings.data?.balance_cents}
-            change={form.showsNext ? cents : undefined}
-            failed={savingsFailed}
-          />
+          {recipient === null ? null : toSavings ? (
+            <Balance
+              tone="savings"
+              label="Копилка"
+              cents={savings.data?.balance_cents}
+              change={form.showsNext ? cents : undefined}
+              failed={savingsFailed}
+            />
+          ) : (
+            <Balance
+              tone="goal"
+              label={goal?.name ?? 'Цель'}
+              cents={goal?.current_cents}
+              change={form.showsNext ? cents : undefined}
+              // Закрытой или удалённой эта цель бывает только у запертой формы.
+              failed={goal ? goal.status === 'archived' : goalsFailed || !goals.isFetching}
+            />
+          )}
         </LayerStack>
-        {retrying || meFailed || savingsFailed ? (
+        {retrying || meFailed || goalsFailed || (toSavings && savingsFailed) ? (
           <LoadError variant="inline" retrying={retrying} onRetry={retry} />
         ) : null}
         <View style={styles.note}>
           <NoteInput
-            value={note}
-            onChangeText={(next) => {
-              setNote(next);
-              form.clearRefusal();
-            }}
+            value={draft.note}
+            onChangeText={(note) => change({ set: 'note', note })}
             onFocus={() => setNoteFocused(true)}
             onBlur={() => setNoteFocused(false)}
             disabled={form.locked}
@@ -122,12 +198,15 @@ export function DepositForm() {
   );
 }
 
+const ON_TONE = { personal: 'on-personal', savings: 'on-savings', goal: 'on-goal' } as const;
+
 type BalanceProps = {
-  tone: 'personal' | 'savings';
+  tone: keyof typeof ON_TONE;
   label: string;
   cents?: number;
   /** undefined: «станет» не показывать. */
   change?: number;
+  /** Сумма неизвестна, и ждать её нечего. */
   failed: boolean;
 };
 
@@ -136,7 +215,7 @@ function Balance({ tone, label, cents, change, failed }: BalanceProps) {
     return (
       <MoneyLayer tone={tone}>
         <View style={styles.failed}>
-          <AppText variant="labelStrong" color={tone === 'personal' ? 'on-personal' : 'on-savings'}>
+          <AppText variant="labelStrong" color={ON_TONE[tone]} numberOfLines={1}>
             {label}
           </AppText>
         </View>
@@ -161,6 +240,14 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: GAP,
+  },
+  compact: {
+    gap: COMPACT_GAP,
+  },
+  // Ряд прокручивается от края до края экрана, поля у него свои.
+  chips: {
+    marginVertical: CHIPS_OUTSET,
+    marginHorizontal: -spacing['space-20'],
   },
   note: {
     flexDirection: 'row',

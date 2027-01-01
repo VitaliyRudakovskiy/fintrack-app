@@ -11,11 +11,13 @@ import type { MoneyInput } from '@/lib/pendingOperation';
 import { moneyBanner, type FormKind, type MoneyBanner } from './moneyFormState';
 import { useBlockClose } from './useBlockClose';
 
-const PLACES = {
-  transaction: { list: '/operations', other: '/deposit' },
-  savingsSpend: { list: '/operations', other: '/deposit' },
-  savingsDeposit: { list: '/savings', other: '/operation/new' },
-} as const satisfies Record<FormKind, Record<string, string>>;
+/** Где проверить, записана ли операция. */
+const LISTS = {
+  transaction: '/operations',
+  savingsSpend: '/operations',
+  savingsDeposit: '/savings',
+  goalDeposit: '/savings',
+} as const satisfies Record<FormKind, string>;
 
 /** Отправка денежной формы: блокировка, полоса ошибки и закрытие после успеха. */
 export function useMoneyForm<K extends FormKind>(
@@ -58,7 +60,7 @@ export function useMoneyForm<K extends FormKind>(
   // Уйти можно только после того, как снята блокировка закрытия.
   useEffect(() => {
     if (!left) return;
-    const { list } = PLACES[kind];
+    const list = LISTS[kind];
     router.dismissTo(left.date ? { pathname: list, params: { reveal: left.date } } : list);
   }, [left, kind]);
 
@@ -105,14 +107,18 @@ export function useMoneyForm<K extends FormKind>(
     return forgotten;
   };
 
+  const act = (action: NonNullable<NonNullable<MoneyBanner>['action']>) => {
+    if (action.kind === 'open') router.replace(action.path);
+    else actions[action.kind]();
+  };
   const actions = {
     retry: () => void repeat(),
     leave: () =>
       void leave().then((left) => {
         if (left === false) show({ message: 'Не получилось. Попробуйте ещё раз', tone: 'error' });
       }),
-    open: () => router.replace(PLACES[kind].other),
   };
+  const action = banner?.action;
   const busy = status === 'sending' || finished;
   const uncertain = status === 'noResponse' || status === 'expired';
 
@@ -129,9 +135,11 @@ export function useMoneyForm<K extends FormKind>(
     showsNext: !leaving && !uncertain && !repeating && !finished,
     banner: banner && {
       message: banner.text,
-      actionLabel: banner.action?.label,
-      onAction: banner.action && actions[banner.action.kind],
+      actionLabel: action?.label,
+      onAction: action && (() => act(action)),
     },
+    /** Чем закончилась последняя попытка, если её отклонили и ввод с тех пор не менялся. */
+    refusal: lastResult?.status === 'failed' ? lastResult.error : null,
     /** Операцию можно отправить ещё раз, или такой повтор уже идёт. */
     canRepeat: repeatable || (repeating && !finished),
     /** Закрыть форму сразу нельзя: вызовется onUnsureClose. */

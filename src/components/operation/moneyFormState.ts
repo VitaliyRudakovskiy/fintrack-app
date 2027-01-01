@@ -1,35 +1,63 @@
 import { ApiError } from '@/api/client';
 import { NotSentError, type MoneyState } from '@/api/useMoneyMutation';
+import type { MoneyKind } from '@/lib/pendingOperation';
 
-export type FormKind = 'transaction' | 'savingsSpend' | 'savingsDeposit';
+export type FormKind = Exclude<MoneyKind, 'openingBalance'>;
 
 /** retry: отправить ещё раз; leave: забыть операцию и проверить список; open: другая форма. */
-type BannerAction = { label: string; kind: 'retry' | 'leave' | 'open' };
+type BannerAction =
+  | { label: string; kind: 'retry' | 'leave' }
+  | { label: string; kind: 'open'; path: (typeof PENDING)[MoneyKind]['path'] };
 
 export type MoneyBanner = { text: string; action?: BannerAction } | null;
 
 /** На экране 360 рядом с действием у полосы должно быть не больше двух строк. */
 export const NO_RESPONSE = 'Нет ответа. Повтор не спишет деньги дважды.';
 
+/** Почему в выбранную цель пополнить уже нельзя. */
+export type LostGoal = 'closed' | 'deleted';
+
+export const LOST_GOAL = {
+  closed: 'Цель уже закрыта',
+  deleted: 'Цель удалена',
+} as const satisfies Record<LostGoal, string>;
+
 const OPERATION = {
   refused: 'Не удалось записать. Проверьте данные',
   recorded: 'Вероятно, запись прошла. Проверьте операции',
   expired: 'Повторить уже нельзя. Проверьте операции',
-  pending: 'Не отправлено. Сначала завершите пополнение',
+  leave: 'Открыть',
+} as const;
+
+const DEPOSIT = {
+  refused: 'Не удалось пополнить. Попробуйте ещё раз',
+  recorded: 'Вероятно, запись прошла. Проверьте накопления',
+  expired: 'Повторить уже нельзя. Проверьте накопления',
   leave: 'Открыть',
 } as const;
 
 const TEXTS = {
   transaction: OPERATION,
   savingsSpend: OPERATION,
-  savingsDeposit: {
-    refused: 'Не удалось пополнить. Попробуйте ещё раз',
-    recorded: 'Вероятно, запись прошла. Проверьте накопления',
-    expired: 'Повторить уже нельзя. Проверьте накопления',
-    pending: 'Не отправлено. Сначала завершите расход',
-    leave: 'Открыть',
-  },
+  savingsDeposit: DEPOSIT,
+  goalDeposit: DEPOSIT,
 } as const satisfies Record<FormKind, Record<string, string>>;
+
+/** Незавершённая операция, которую надо завершить раньше этой. */
+const PENDING = {
+  transaction: { text: 'Не отправлено. Сначала завершите расход', path: '/operation/new' },
+  savingsSpend: { text: 'Не отправлено. Сначала завершите расход', path: '/operation/new' },
+  savingsDeposit: { text: 'Не отправлено. Сначала завершите пополнение', path: '/deposit' },
+  goalDeposit: { text: 'Не отправлено. Сначала завершите пополнение', path: '/deposit' },
+  openingBalance: { text: 'Не отправлено. Сначала начальный остаток', path: '/opening-balance' },
+} as const satisfies Record<MoneyKind, { text: string; path: string }>;
+
+/** Отказ сервера, после которого нужна другая цель. */
+export function refusedGoal(error: Error | null): LostGoal | null {
+  if (!(error instanceof ApiError)) return null;
+  if (error.status === 404) return 'deleted';
+  return error.code === 'conflict' ? 'closed' : null;
+}
 
 /** Полоса ошибки в форме. lastResult: чем кончилась последняя попытка, пока ввод не менялся. */
 export function moneyBanner(
@@ -56,9 +84,14 @@ export function moneyBanner(
 
   // Незавершённую операцию другого вида общее состояние не показывает, она есть только в ответе.
   if (lastResult?.status !== 'failed') return null;
-  if (!(lastResult.error instanceof NotSentError)) return { text: texts.refused };
-  if (lastResult.error.reason === 'pending') {
-    return { text: texts.pending, action: { label: 'Открыть', kind: 'open' } };
+  const reason = lastResult.error;
+  if (!(reason instanceof NotSentError)) {
+    const lost = kind === 'goalDeposit' ? refusedGoal(reason) : null;
+    return { text: lost ? LOST_GOAL[lost] : texts.refused };
+  }
+  if (reason.pendingKind) {
+    const { text, path } = PENDING[reason.pendingKind];
+    return { text, action: { label: 'Открыть', kind: 'open', path } };
   }
   return { text: 'Операция не отправлена. Попробуйте ещё раз' };
 }

@@ -11,48 +11,62 @@ const state = (status: MoneyState['status'], error: Error | null = null): MoneyS
 const IDLE = state('idle');
 const refusal = state('failed', new ApiError(400, 'invalid_input'));
 const conflict = new ApiError(409, 'idempotency_conflict');
-const notSent = (reason: NotSentReason) => state('failed', new NotSentError(reason));
+const notSent = (...args: ConstructorParameters<typeof NotSentError>) =>
+  state('failed', new NotSentError(...args));
 
 const NO_RESPONSE = {
   text: 'Нет ответа. Повтор не спишет деньги дважды.',
   action: { label: 'Повторить', kind: 'retry' },
 };
 
-describe.each(['transaction', 'savingsSpend', 'savingsDeposit'] as const)('%s', (kind) => {
-  test.each([IDLE, state('sending'), state('done')])('$status: полосы нет', (current) => {
-    expect(moneyBanner(kind, current)).toBeNull();
-    // Прежний отказ не висит, пока идёт новая отправка.
-    if (current.status !== 'idle') expect(moneyBanner(kind, current, refusal)).toBeNull();
-  });
+describe.each(['transaction', 'savingsSpend', 'savingsDeposit', 'goalDeposit'] as const)(
+  '%s',
+  (kind) => {
+    test.each([IDLE, state('sending'), state('done')])('$status: полосы нет', (current) => {
+      expect(moneyBanner(kind, current)).toBeNull();
+      // Прежний отказ не висит, пока идёт новая отправка.
+      if (current.status !== 'idle') expect(moneyBanner(kind, current, refusal)).toBeNull();
+    });
 
-  test.each([null, new Error('нет сети'), new ApiError(500, 'internal')])(
-    'исход неизвестен (%s): безопасный повтор',
-    (error) => {
-      expect(moneyBanner(kind, state('noResponse', error))).toEqual(NO_RESPONSE);
-      expect(moneyBanner(kind, state('noResponse', error), refusal)).toEqual(NO_RESPONSE);
-    },
-  );
+    test.each([null, new Error('нет сети'), new ApiError(500, 'internal')])(
+      'исход неизвестен (%s): безопасный повтор',
+      (error) => {
+        expect(moneyBanner(kind, state('noResponse', error))).toEqual(NO_RESPONSE);
+        expect(moneyBanner(kind, state('noResponse', error), refusal)).toEqual(NO_RESPONSE);
+      },
+    );
 
-  test('отказ виден, пока экран его помнит', () => {
-    expect(moneyBanner(kind, refusal)).toBeNull();
-    expect(moneyBanner(kind, refusal, refusal)).not.toBeNull();
-  });
+    test('отказ виден, пока экран его помнит', () => {
+      expect(moneyBanner(kind, refusal)).toBeNull();
+      expect(moneyBanner(kind, refusal, refusal)).not.toBeNull();
+    });
 
-  test.each(['noProfile', 'busy', 'storage', 'key', 'invalid'] as const)(
-    'не отправлено (%s)',
-    (reason) => {
-      expect(moneyBanner(kind, IDLE, notSent(reason))).toEqual({
-        text: 'Операция не отправлена. Попробуйте ещё раз',
-      });
-    },
-  );
-});
+    test.each(['noProfile', 'busy', 'storage', 'key', 'invalid'] as const)(
+      'не отправлено (%s)',
+      (reason) => {
+        expect(moneyBanner(kind, IDLE, notSent(reason))).toEqual({
+          text: 'Операция не отправлена. Попробуйте ещё раз',
+        });
+      },
+    );
+  },
+);
 
 test.each([
   ['transaction', 'Не удалось записать. Проверьте данные'],
   ['savingsDeposit', 'Не удалось пополнить. Попробуйте ещё раз'],
+  ['goalDeposit', 'Не удалось пополнить. Попробуйте ещё раз'],
 ] as const)('%s: отказ сервера', (kind, text) => {
   expect(moneyBanner(kind, refusal, refusal)).toEqual({ text });
+});
+
+test.each([
+  ['goalDeposit', 409, 'conflict', 'Цель уже закрыта'],
+  ['goalDeposit', 404, 'not_found', 'Цель удалена'],
+  ['savingsDeposit', 409, 'conflict', 'Не удалось пополнить. Попробуйте ещё раз'],
+] as const)('%s: %s %s', (kind, status, code, text) => {
+  const lost = state('failed', new ApiError(status, code));
+  expect(moneyBanner(kind, lost, lost)).toEqual({ text });
 });
 
 test.each([
@@ -75,11 +89,14 @@ test.each([
 });
 
 test.each([
-  ['transaction', 'Не отправлено. Сначала завершите пополнение'],
-  ['savingsDeposit', 'Не отправлено. Сначала завершите расход'],
-] as const)('%s: не завершена операция другого вида', (kind, text) => {
-  expect(moneyBanner(kind, IDLE, notSent('pending'))).toEqual({
-    text,
-    action: { label: 'Открыть', kind: 'open' },
+  ['transaction', 'savingsDeposit', 'завершите пополнение', '/deposit'],
+  ['savingsSpend', 'goalDeposit', 'завершите пополнение', '/deposit'],
+  ['savingsDeposit', 'transaction', 'завершите расход', '/operation/new'],
+  ['goalDeposit', 'savingsSpend', 'завершите расход', '/operation/new'],
+  ['goalDeposit', 'openingBalance', 'начальный остаток', '/opening-balance'],
+] as const)('%s: не завершена операция другого вида, %s', (kind, other, text, path) => {
+  expect(moneyBanner(kind, IDLE, notSent('pending', other))).toEqual({
+    text: `Не отправлено. Сначала ${text}`,
+    action: { label: 'Открыть', kind: 'open', path },
   });
 });
