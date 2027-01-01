@@ -1,6 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ApiError } from '@/api/client';
@@ -8,6 +7,7 @@ import { getGoal, type Goal } from '@/api/goals';
 import { queryKeys } from '@/api/keys';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useRetry } from '@/api/useRetry';
+import { useLeaveMissingGoal } from '@/components/goal/useLeaveMissingGoal';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { ListRow } from '@/components/ui/ListRow';
@@ -16,8 +16,7 @@ import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
 import { Screen } from '@/components/ui/Screen';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { useSnackbar } from '@/components/ui/Snackbar';
-import { goalCaption } from '@/lib/goals';
+import { goalCaption, parseGoalId } from '@/lib/goals';
 import { spacing } from '@/theme/layout';
 
 /** При шрифте 200% сумма меньше, но целиком. */
@@ -26,14 +25,8 @@ const NAME = { width: 180, height: 36 };
 const HERO = { width: 220, height: 62 };
 const CAPTION = { width: 260, height: 23 };
 
-/** null: такого номера цели не бывает. */
-function parseId(text: string): number | null {
-  const id = /^[1-9]\d*$/.test(text) ? Number(text) : NaN;
-  return Number.isSafeInteger(id) ? id : null;
-}
-
 export default function GoalScreen() {
-  const goalId = parseId(useLocalSearchParams<{ id: string }>().id);
+  const goalId = parseGoalId(useLocalSearchParams<{ id: string }>().id);
   const queryKey = queryKeys.goals.detail(goalId ?? 0);
   const { data, error, isError, refetch } = useQuery({
     queryKey,
@@ -45,7 +38,7 @@ export default function GoalScreen() {
   const { retrying, retry } = useRetry(refetch);
 
   const missing = goalId === null || (error instanceof ApiError && error.status === 404);
-  useLeaveMissing(missing);
+  useLeaveMissingGoal(missing);
   const failed = !missing && (isError || retrying);
 
   if (!data && failed) {
@@ -84,22 +77,6 @@ export default function GoalScreen() {
       </LayerStack>
     </Screen>
   );
-}
-
-/** Цели нет: один раз сообщает об этом и возвращает к накоплениям. */
-function useLeaveMissing(missing: boolean): void {
-  const queryClient = useQueryClient();
-  const { show } = useSnackbar();
-  const left = useRef(false);
-
-  useEffect(() => {
-    if (!missing || left.current) return;
-    left.current = true;
-    show({ message: 'Цель удалена', tone: 'error' });
-    router.dismissTo('/savings');
-    // Саму цель не перечитывать: пока экран не закрыт, сервер снова ответил бы 404.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.goals.list });
-  }, [missing, queryClient, show]);
 }
 
 function Summary({ goal }: { goal: Goal }) {
