@@ -427,6 +427,21 @@ describe('дата', () => {
   });
 });
 
+test('категория из панели встаёт на место последней плитки', async () => {
+  const { container } = await filled();
+  expect(sees(container, 'Категория 9')).toBe(false);
+  await tap(container, 'Все');
+  expect(isDisabled(button(container, '1'))).toBe(true);
+  await tap(container, 'Категория 9');
+  await wait(1000);
+  expect(sees(container, 'Категория')).toBe(false);
+  expect(chosen(container, 'Категория 9')).toBe(true);
+  expect(sees(container, 'Категория 7')).toBe(false);
+  await tap(container, RECORD);
+  await wait(0);
+  expect(sendMoney.mock.calls[0][0].body).toMatchObject({ category_id: 9 });
+});
+
 describe('доход', () => {
   beforeEach(() => loadCategories.mockResolvedValue([...CATEGORIES, ...INCOME]));
 

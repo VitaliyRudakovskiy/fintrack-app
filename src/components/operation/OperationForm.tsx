@@ -6,6 +6,7 @@ import { queryKeys } from '@/api/keys';
 import { useMe } from '@/api/useMe';
 import { useOrderedCategories } from '@/api/useOrderedCategories';
 import { useRetry } from '@/api/useRetry';
+import { CategorySheet } from '@/components/category/CategorySheet';
 import { AmountText } from '@/components/ui/AmountText';
 import { BalanceChange } from '@/components/ui/BalanceChange';
 import { CategoryTile, TileGrid } from '@/components/ui/CategoryTile';
@@ -43,8 +44,6 @@ const TYPES = [
 ] as const;
 const RECORD = { expense: 'Записать расход', income: 'Записать доход' } as const;
 
-const soon = () => {};
-
 type OperationFormProps = {
   /** Из адреса; действует только при открытии. */
   type?: string;
@@ -65,7 +64,7 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
   );
 
   const today = useToday();
-  const [sheet, setSheet] = useState<'date' | null>(null);
+  const [sheet, setSheet] = useState<'date' | 'category' | null>(null);
   const closeSheet = () => setSheet(null);
   const [noteFocused, setNoteFocused] = useState(false);
   useBlurOnKeyboardHide(noteFocused);
@@ -80,6 +79,8 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
   }
 
   const change = (action: DraftAction) => {
+    // Панель могла остаться открытой, когда форма заперлась.
+    if (form.locked) return;
     dispatch(action);
     form.clearRefusal();
   };
@@ -197,7 +198,7 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
               icon="squares-four"
               color={colors.ink}
               disabled={form.locked}
-              onPress={soon}
+              onPress={() => setSheet('category')}
             />
           </TileGrid>
         ) : null}
@@ -217,6 +218,13 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
           />
         </View>
       </View>
+      <CategorySheet
+        type={type}
+        value={categoryId}
+        onSelect={(id) => change({ set: 'category', type, id })}
+        visible={sheet === 'category'}
+        onClose={closeSheet}
+      />
       <DateSheet
         value={date}
         today={today}
