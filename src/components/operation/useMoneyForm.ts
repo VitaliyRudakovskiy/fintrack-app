@@ -88,6 +88,8 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
     locked: leaving || uncertain || busy,
     sending: busy,
     closeBlocked: busy,
+    /** Операция, ради которой заперт ввод. */
+    operation: busy || uncertain ? operation : null,
     /** Прежняя операция с неизвестным исходом: форма показывает её данные. */
     restored: uncertain ? operation : null,
     /** false: перечитанный баланс уже может включать эту операцию, «станет» посчитало бы её дважды. */

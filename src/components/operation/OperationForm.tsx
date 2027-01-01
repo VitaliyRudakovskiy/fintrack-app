@@ -9,22 +9,32 @@ import { useRetry } from '@/api/useRetry';
 import { AmountText } from '@/components/ui/AmountText';
 import { BalanceChange } from '@/components/ui/BalanceChange';
 import { CategoryTile, TileGrid } from '@/components/ui/CategoryTile';
+import { Chip } from '@/components/ui/Chip';
 import { LoadError } from '@/components/ui/LoadError';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { visibleTiles } from '@/lib/categoryOrder';
-import { today } from '@/lib/dates';
+import { formatDayShort, today as minskToday } from '@/lib/dates';
 import { parseMoney } from '@/lib/money';
+import { useToday } from '@/lib/useToday';
 import { radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { DateSheet } from './DateSheet';
 import { MoneyFormLayout } from './MoneyFormLayout';
-import { draftReducer, initialDraft, type DraftAction } from './operationDraft';
+import {
+  draftReducer,
+  initialDraft,
+  isSameBody,
+  type DraftAction,
+  type FormBody,
+} from './operationDraft';
 import { useMoneyForm } from './useMoneyForm';
 
 const TILES = 7;
 const TILE_HEIGHT = 70;
+const GAP = 10;
 const TYPES = [
   { value: 'expense', label: 'Расход' },
   { value: 'income', label: 'Доход' },
@@ -52,12 +62,17 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
     Promise.all([me ? null : refetchMe(), categories ? null : reloadCategories()]),
   );
 
+  const today = useToday();
+  const [sheet, setSheet] = useState<'date' | null>(null);
+  const closeSheet = () => setSheet(null);
+  const [sent, setSent] = useState<FormBody | null>(null);
   const [restoredKey, setRestoredKey] = useState<string>();
 
   const { restored } = form;
   if (restored?.kind === 'transaction' && restored.key !== restoredKey) {
     setRestoredKey(restored.key);
-    dispatch({ set: 'operation', operation: restored });
+    // Свой ввод не трогать: «сегодня» в нём должно остаться сегодняшним днём.
+    if (!isSameBody(sent, restored.body)) dispatch({ set: 'operation', operation: restored });
   }
 
   const change = (action: DraftAction) => {
@@ -73,16 +88,21 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
 
   const record = async () => {
     if (!category) return;
-    const { status } = await form.send({
-      body: {
-        amount_cents: cents,
-        type,
-        category_id: category.id,
-        date: today(new Date()),
-      },
-    });
+    const body: FormBody = {
+      amount_cents: cents,
+      type,
+      category_id: category.id,
+      // Не today: экран мог ещё не заметить полночь.
+      date: draft.pickedDate ?? minskToday(new Date()),
+    };
+    setSent(body);
+    const { status } = await form.send({ body });
     if (status === 'failed') void reloadCategories();
   };
+
+  const { operation } = form;
+  const sentDate = operation?.kind === 'transaction' ? operation.body.date : null;
+  const date = sentDate ?? draft.pickedDate ?? today;
 
   return (
     <MoneyFormLayout
@@ -101,7 +121,12 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
             </View>
           </ScreenHeader>
           <View style={styles.amount}>
-            <AmountText variant="amountInput" color="on-personal" align="center" text={amountText} />
+            <AmountText
+              variant="amountInput"
+              color="on-personal"
+              align="center"
+              text={amountText}
+            />
             <BalanceChange
               variant="inline"
               tone="personal"
@@ -123,7 +148,7 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
       keypad={{
         value: amountText,
         onChange: (text) => change({ set: 'amount', text }),
-        disabled: form.locked,
+        disabled: form.locked || sheet !== null,
       }}
       button={{
         title:
@@ -137,34 +162,51 @@ export function OperationForm({ type: initialType }: OperationFormProps) {
         disabled: !form.sending && (form.locked || cents === 0 || !category || !me),
       }}
     >
-      {isPending ? (
-        <TileGrid>
-          {Array.from({ length: TILES + 1 }, (_, index) => (
-            <Skeleton key={index} height={TILE_HEIGHT} radius={radius['r-button']} />
-          ))}
-        </TileGrid>
-      ) : categories ? (
-        <TileGrid>
-          {visibleTiles(categories, categoryId, TILES).map(({ id, name, icon, color }) => (
+      <View style={styles.content}>
+        {isPending ? (
+          <TileGrid>
+            {Array.from({ length: TILES + 1 }, (_, index) => (
+              <Skeleton key={index} height={TILE_HEIGHT} radius={radius['r-button']} />
+            ))}
+          </TileGrid>
+        ) : categories ? (
+          <TileGrid>
+            {visibleTiles(categories, categoryId, TILES).map(({ id, name, icon, color }) => (
+              <CategoryTile
+                key={id}
+                name={name}
+                icon={icon}
+                color={color}
+                selected={id === categoryId}
+                disabled={form.locked}
+                onPress={() => change({ set: 'category', type, id })}
+              />
+            ))}
             <CategoryTile
-              key={id}
-              name={name}
-              icon={icon}
-              color={color}
-              selected={id === categoryId}
+              name="Все"
+              icon="squares-four"
+              color={colors.ink}
               disabled={form.locked}
-              onPress={() => change({ set: 'category', type, id })}
+              onPress={soon}
             />
-          ))}
-          <CategoryTile
-            name="Все"
-            icon="squares-four"
-            color={colors.ink}
+          </TileGrid>
+        ) : null}
+        <View style={styles.details}>
+          <Chip
+            leftIcon="calendar-blank"
+            label={formatDayShort(date, today)}
             disabled={form.locked}
-            onPress={soon}
+            onPress={() => setSheet('date')}
           />
-        </TileGrid>
-      ) : null}
+        </View>
+      </View>
+      <DateSheet
+        value={date}
+        today={today}
+        onSelect={(next) => change({ set: 'date', date: next })}
+        visible={sheet === 'date'}
+        onClose={closeSheet}
+      />
     </MoneyFormLayout>
   );
 }
@@ -181,5 +223,12 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: spacing['space-8'],
     paddingHorizontal: spacing['space-20'],
+  },
+  content: {
+    gap: GAP,
+  },
+  details: {
+    flexDirection: 'row',
+    gap: spacing['space-8'],
   },
 });

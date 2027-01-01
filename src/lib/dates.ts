@@ -104,6 +104,20 @@ export function formatDay(
   return parse(date).year === parse(today).year ? formatDayMonth(date) : formatFullDate(date);
 }
 
+/** «Сегодня», «Вчера», «27 дек» или «27 дек 2025», если год не текущий. */
+export function formatDayShort(date: ISODate, today: ISODate): string {
+  const daysAgo = daysBetween(date, today);
+  if (daysAgo === 0) return 'Сегодня';
+  if (daysAgo === 1) return 'Вчера';
+  const { year, month, day } = parse(date);
+  const text = `${day} ${MONTHS[month - 1].shortInDate}`;
+  return year === parse(today).year ? text : `${text} ${year}`;
+}
+
+export function previousDay(date: ISODate): ISODate {
+  return fromUtcMs(toUtcMs(date) - DAY_MS);
+}
+
 /** «Декабрь 2026»; месяц от 1 до 12. */
 export function formatMonthYear(year: number, month: number): string {
   return `${MONTHS[month - 1].nominative} ${year}`;

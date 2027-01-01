@@ -1,6 +1,7 @@
 import {
   formatDay,
   formatDayMonth,
+  formatDayShort,
   formatFullDate,
   formatHeader,
   formatMonthYear,
@@ -10,6 +11,7 @@ import {
   monthShort,
   nextSalary,
   periodLabel,
+  previousDay,
   shiftMonth,
   today,
   toMinskDate,
@@ -78,6 +80,28 @@ describe('formatDay', () => {
   ])('%s с заглавной буквы: %s', (date, expected) => {
     expect(formatDay(date, TODAY, { capitalize: true })).toBe(expected);
   });
+});
+
+test.each([
+  ['2026-12-30', TODAY, 'Сегодня'],
+  ['2026-12-29', TODAY, 'Вчера'],
+  ['2026-12-27', TODAY, '27 дек'],
+  ['2026-05-09', TODAY, '9 мая'],
+  ['2025-12-27', TODAY, '27 дек 2025'],
+  ['2026-12-31', '2027-01-01', 'Вчера'],
+  ['2026-12-30', '2027-01-01', '30 дек 2026'],
+  ['2026-01-01', '2026-12-31', '1 янв'],
+])('formatDayShort(%s) при сегодня %s: %s', (date, now, expected) => {
+  expect(formatDayShort(date, now)).toBe(expected);
+});
+
+test.each([
+  ['2026-12-30', '2026-12-29'],
+  ['2027-01-01', '2026-12-31'],
+  ['2027-03-01', '2027-02-28'],
+  ['2028-03-01', '2028-02-29'],
+])('previousDay(%s): %s', (date, expected) => {
+  expect(previousDay(date)).toBe(expected);
 });
 
 describe('formatDayMonth и formatFullDate', () => {

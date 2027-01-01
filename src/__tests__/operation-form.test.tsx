@@ -10,6 +10,7 @@ import { resetMoneyState } from '@/api/useMoneyMutation';
 import NewOperationScreen from '@/app/operation/new';
 import type { PendingOperation } from '@/lib/pendingOperationStorage';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
+import { useFocusEffectMock as mockFocusEffect } from '@/test-utils/focus';
 import { byRole, byText, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
@@ -25,6 +26,7 @@ jest.mock('expo-router', () => ({
   useNavigation: () => mockNavigation,
   usePreventRemove: jest.fn(),
   useIsFocused: () => true,
+  useFocusEffect: (effect: () => void) => mockFocusEffect(effect),
 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
@@ -344,6 +346,85 @@ test('категории и баланс не загрузились: «Повт
   expect(spoken(container)).toBe(
     'Мой баланс: было 1284 рубля 50 копеек, станет 1284 рубля 50 копеек',
   );
+});
+
+describe('дата', () => {
+  const day = (container: TestInstance) =>
+    byRole(container, 'button')
+      .map((node) => String(node.props.accessibilityLabel))
+      .find((label) => /^(Сегодня|Вчера|\d+ [а-я]{3}( \d{4})?)$/.test(label));
+
+  test('выбранный день уходит на сервер, закрытие панели ничего не меняет', async () => {
+    const { container } = await filled();
+    await tap(container, 'Сегодня', 'Вчера, 31');
+    expect(day(container)).toBe('Вчера');
+    await tap(container, 'Вчера');
+    await wait(1000);
+    expect(chosen(container, 'Вчера, 31')).toBe(true);
+    await press(
+      byRole(container, 'button').findLast(({ props }) => props.accessibilityLabel === 'Закрыть')!,
+    );
+    await wait(1000);
+    expect(day(container)).toBe('Вчера');
+    await tap(container, RECORD);
+    await wait(0);
+    expect(sendMoney.mock.calls[0][0].body).toMatchObject({ date: '2026-12-31' });
+  });
+
+  test('пока панель открыта, клавиши суммы не работают', async () => {
+    const { container } = await filled();
+    await tap(container, 'Сегодня');
+    expect(isDisabled(button(container, '1'))).toBe(true);
+    await tap(container, 'Вчера, 31');
+    expect(isDisabled(button(container, '1'))).toBe(false);
+  });
+
+  test('полночь по Минску: невыбранная дата меняется, выбранная остаётся', async () => {
+    jest.setSystemTime(new Date('2026-12-30T20:59:30Z'));
+    const { container } = await filled();
+    jest.setSystemTime(new Date('2026-12-30T21:00:10Z'));
+    // Минута ещё не прошла: экран прежний, а уходит уже новое число.
+    await tap(container, RECORD);
+    await wait(0);
+    expect(sendMoney.mock.calls[0][0].body).toMatchObject({ date: '2026-12-31' });
+  });
+
+  test('чип замечает полночь не позже чем через минуту', async () => {
+    jest.setSystemTime(new Date('2026-12-30T20:59:30Z'));
+    const { container } = await filled();
+    await tap(container, 'Сегодня', 'Вчера, 29');
+    await wait(60_000);
+    expect(day(container)).toBe('29 дек');
+  });
+
+  test('нет ответа: чип заперт и показывает отправленную дату и после полуночи', async () => {
+    jest.setSystemTime(new Date('2026-12-30T20:59:30Z'));
+    sendMoney.mockRejectedValueOnce(new NoResponseError('network', null));
+    const { container } = await filled();
+    await tap(container, RECORD);
+    await wait(60_000);
+    expect(day(container)).toBe('Вчера');
+    expect(isDisabled(button(container, 'Вчера'))).toBe(true);
+
+    // Отказ отпирает ввод, и «сегодня» в нём снова сегодняшнее.
+    sendMoney.mockRejectedValueOnce(new ApiError(400, 'invalid_input'));
+    await tap(container, 'Повторить');
+    await wait(0);
+    expect(day(container)).toBe('Сегодня');
+    await tap(container, RECORD);
+    await wait(0);
+    expect(sendMoney.mock.calls.map(([{ body }]) => 'date' in body && body.date)).toEqual([
+      '2026-12-30',
+      '2026-12-30',
+      '2026-12-31',
+    ]);
+  });
+
+  test('дата прежней операции восстановлена', async () => {
+    store({ ...operation, body: { ...operation.body, date: '2026-12-27' } } as PendingOperation);
+    const { container } = await show();
+    expect(day(container)).toBe('27 дек 2026');
+  });
 });
 
 describe('доход', () => {
