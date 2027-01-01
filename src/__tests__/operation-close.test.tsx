@@ -81,7 +81,7 @@ const modal = (container: TestInstance) =>
   container.queryAll((node) => 'onRequestClose' in node.props)[0];
 const sees = (container: TestInstance, text: string) => byText(container, text).length > 0;
 const message = (name: string) =>
-  `Сервер не ответил, поэтому результат неизвестен. Проверьте список, прежде чем вводить ${name} ещё раз.`;
+  `Сервер не ответил, поэтому результат неизвестен. Проверьте список, прежде чем вводить ${name} ещё раз. Повтор не спишет деньги дважды.`;
 /** Навигатор не дал закрыть экран: так доходят «Назад» и жест. */
 const blocked = () =>
   jest

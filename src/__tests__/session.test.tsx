@@ -4,6 +4,7 @@ import { createRoot } from 'test-renderer';
 
 import type { Profile } from '@/api/auth';
 import { request } from '@/api/client';
+import { currentSession } from '@/api/currentSession';
 import { queryKeys } from '@/api/keys';
 import { STALE_TIME_MS } from '@/api/queryClient';
 import { SessionProvider, useSession } from '@/api/session';
@@ -436,6 +437,25 @@ describe('сервер отозвал сеанс', () => {
     await settle();
     expect(remove.mock.calls).toEqual([[KEY]]);
   });
+});
+
+test('метка сеанса новая после входа, после выхода и после отказа сервера', async () => {
+  await start();
+  const labels = [currentSession()];
+  await signIn('token-1', ANNA);
+  labels.push(currentSession());
+  await signOut();
+  labels.push(currentSession());
+  await signIn('token-2', ANNA);
+  labels.push(currentSession());
+  await settle();
+  expect(currentSession()).toBe(labels[3]);
+  fetchMock.mockImplementation(
+    async () => new Response('{"error":{"code":"unauthorized"}}', { status: 401 }),
+  );
+  await act(async () => request('GET', '/goals').catch(() => {}));
+  labels.push(currentSession());
+  expect(new Set(labels).size).toBe(labels.length);
 });
 
 test('вне провайдера useSession бросает ошибку', async () => {

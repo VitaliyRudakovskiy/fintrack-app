@@ -5,6 +5,7 @@ import type { TestInstance } from 'test-renderer';
 import { getMe, type Profile } from '@/api/auth';
 import { getCategories, type Category } from '@/api/categories';
 import { ApiError, NoResponseError } from '@/api/client';
+import { renewSession } from '@/api/currentSession';
 import { sendMoneyOperation } from '@/api/money';
 import { resetMoneyState } from '@/api/useMoneyMutation';
 import NewOperationScreen from '@/app/operation/new';
@@ -342,6 +343,21 @@ test('экран закрылся во время отправки: об отк�
   await act(async () => slow.reject(new ApiError(400, 'invalid_input')));
   await wait(0);
   expect(mockShow.mock.calls).toEqual([[{ message: REFUSED, tone: 'error' }]]);
+});
+
+test.each([
+  ['сеанс прежний', false],
+  ['вышли во время отправки', true],
+])('%s: сообщение о записи', async (_name, signedOut) => {
+  const slow = deferred<unknown>();
+  sendMoney.mockReturnValue(slow.promise);
+  const { container } = await filled();
+  await tap(container, RECORD);
+  await wait(0);
+  if (signedOut) renewSession();
+  await act(async () => slow.resolve({ id: 5, amount_cents: 4270, category_id: 1 }));
+  await wait(0);
+  expect(mockShow).toHaveBeenCalledTimes(signedOut ? 0 : 1);
 });
 
 test('категории и баланс не загрузились: «Повторить» загружает оба', async () => {

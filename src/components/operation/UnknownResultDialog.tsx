@@ -31,7 +31,7 @@ export function UnknownResultDialog({
     <ConfirmDialog
       visible={visible}
       title={title}
-      message={`Сервер не ответил, поэтому результат неизвестен. Проверьте список, прежде чем вводить ${name} ещё раз.`}
+      message={`Сервер не ответил, поэтому результат неизвестен. Проверьте список, прежде чем вводить ${name} ещё раз. Повтор не спишет деньги дважды.`}
       confirmLabel="Повторить"
       confirmVariant="primary"
       cancelLabel="Открыть операции"

@@ -226,6 +226,25 @@ describe('сервер отказал: денег в копилке уже не�
   });
 });
 
+test('копилка не загрузилась, результат неизвестен: «Повторить» одна и до повтора, и во время него', async () => {
+  loadSavings.mockRejectedValue(new ApiError(400, 'x'));
+  const container = await show();
+  await tap(container, '3', 'Ремонт');
+  sendMoney.mockRejectedValueOnce(new NoResponseError('network', null));
+  await tap(container, RECORD);
+  await wait(1);
+  const repeats = () =>
+    byRole(container, 'button').filter((node) => node.props.accessibilityLabel === 'Повторить');
+  expect(repeats()).toHaveLength(1);
+  const reply = deferred<unknown>();
+  sendMoney.mockReturnValueOnce(reply.promise as never);
+  await tap(container, 'Повторить');
+  expect(repeats()).toHaveLength(1);
+  expect(sees(container, FAILED)).toBe(false);
+  await act(async () => reply.resolve({ id: 5 }));
+  await wait(0);
+});
+
 test('нет ответа: остаток уже мог уменьшиться, нехватки нет, повтор доступен', async () => {
   const container = await show();
   await tap(container, '3', '0', '0', '0', 'Ремонт');

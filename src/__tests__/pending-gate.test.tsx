@@ -101,6 +101,53 @@ test.each(['/operation/new', '/deposit'])(
   },
 );
 
+test.each(['/goals/new', '/goals/7/edit', '/categories/new', '/categories/3'])(
+  'начат ввод в %s: форма открывается после ухода, один раз',
+  async (path) => {
+    put(expense);
+    mockPath = path;
+    const { rerender } = await renderScreen(<PendingOperationGate />);
+    const go = async (next: string) => {
+      mockPath = next;
+      await rerender(<PendingOperationGate />);
+      await wait(0);
+    };
+    expect(opened()).toEqual([]);
+    await go('/');
+    expect(opened()).toEqual(FORM);
+    await go(path);
+    await go('/');
+    expect(opened()).toEqual(FORM);
+  },
+);
+
+test('на форму ушли, пока читалось хранилище: ждёт возврата; завершённую операцию не открывает', async () => {
+  put(expense);
+  const reading = deferred<{ ok: true; value: string }>();
+  jest.mocked(getItem).mockReturnValueOnce(reading.promise);
+  const { rerender } = await renderScreen(<PendingOperationGate />);
+  mockPath = '/goals/new';
+  await rerender(<PendingOperationGate />);
+  await act(async () => reading.resolve({ ok: true, value: JSON.stringify(expense) }));
+  await wait(0);
+  expect(opened()).toEqual([]);
+  mockStored.clear();
+  mockPath = '/';
+  await rerender(<PendingOperationGate />);
+  await wait(0);
+  expect(opened()).toEqual([]);
+});
+
+test.each(['/categories', '/categories/presets', '/goals/7'])(
+  'просмотр %s не ждёт',
+  async (path) => {
+    put(expense);
+    mockPath = path;
+    await renderScreen(<PendingOperationGate />);
+    expect(opened()).toEqual(FORM);
+  },
+);
+
 test('профиль не загрузился: ждёт, хранилище не читает', async () => {
   put(expense);
   const me = deferred<never>();

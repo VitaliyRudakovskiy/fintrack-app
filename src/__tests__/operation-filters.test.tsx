@@ -1,5 +1,10 @@
 import { router } from 'expo-router';
-import { act, createElement as mockCreateElement, type ReactNode } from 'react';
+import {
+  act,
+  createElement as mockCreateElement,
+  useEffect as mockUseEffect,
+  type ReactNode,
+} from 'react';
 import type { TestInstance } from 'test-renderer';
 
 import { getCategories } from '@/api/categories';
@@ -21,9 +26,11 @@ type ScrollProps = {
   onEndReached: (info: { distanceFromEnd: number }) => void;
 };
 let mockScroll: ScrollProps;
+const mockOpened = jest.fn();
 jest.mock('@/components/ui/RefreshScrollView', () => ({
   RefreshScrollView: (props: ScrollProps) => {
     mockScroll = props;
+    mockUseEffect(() => mockOpened(), []);
     return mockCreateElement('ScrollView', null, props.children);
   },
 }));
@@ -180,6 +187,19 @@ test('выбранное в панели видно на чипах и в зап
     ['Максим', true],
   ]);
   expect(load.mock.lastCall?.[0]).toEqual({ ...PERIOD, ...PAGE, type: 'expense', author_id: 2 });
+});
+
+test('с другим фильтром список начинается сверху, с тем же остаётся на месте', async () => {
+  const { rerender } = await show();
+  await set({ type: 'income' });
+  await set({});
+  // Оба списка уже в кэше: без нового ключа прокрутка осталась бы прежней.
+  mockOpened.mockClear();
+  await rerender(screen());
+  await set({});
+  expect(mockOpened).not.toHaveBeenCalled();
+  await set({ type: 'income' });
+  expect(mockOpened).toHaveBeenCalledTimes(1);
 });
 
 test('пока новый список грузится, чипы на месте, вместо строк скелеты', async () => {

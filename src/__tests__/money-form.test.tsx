@@ -23,6 +23,7 @@ const IDLE: MoneyState = { status: 'idle', operation: null, error: null, data: n
 const EXPIRED: MoneyState = { ...IDLE, status: 'expired' };
 const INPUT = { body: { amount_cents: 100 } };
 const submit = jest.fn<Promise<MoneyState>, []>();
+const retry = jest.fn<Promise<MoneyState>, []>();
 const discard = jest.fn<Promise<boolean>, []>();
 
 let form: ReturnType<typeof useMoneyForm<'savingsDeposit'>>;
@@ -37,9 +38,7 @@ function Probe() {
 }
 
 const mutation = (state: MoneyState) =>
-  jest
-    .mocked(useMoneyMutation)
-    .mockReturnValue({ ...state, submit, retry: jest.fn(), discard } as never);
+  jest.mocked(useMoneyMutation).mockReturnValue({ ...state, submit, retry, discard } as never);
 
 async function show(state: MoneyState) {
   mutation(state);
@@ -47,7 +46,7 @@ async function show(state: MoneyState) {
 }
 
 beforeEach(() => {
-  for (const mock of [mockShow, submit, discard, router.back, router.dismissTo]) {
+  for (const mock of [mockShow, submit, retry, discard, router.back, router.dismissTo]) {
     (mock as jest.Mock).mockReset();
   }
 });
@@ -103,6 +102,23 @@ test('второе нажатие, пока операция забываетс�
   await act(async () => slow.resolve(true));
   expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/savings']]);
   expect(form.locked).toBe(true);
+});
+
+test('повтор, пока операция забывается, ничего не отправляет; после неудачи снова доступен', async () => {
+  const slow = deferred<boolean>();
+  discard.mockReturnValueOnce(slow.promise);
+  const unknown: MoneyState = { ...IDLE, status: 'noResponse' };
+  retry.mockResolvedValue(unknown);
+  await show(unknown);
+  await act(async () => {
+    void form.leave();
+    expect(await form.repeat()).toBeNull();
+  });
+  await act(async () => void (await form.repeat()));
+  expect(retry).not.toHaveBeenCalled();
+  await act(async () => slow.resolve(false));
+  await act(async () => void (await form.repeat()));
+  expect(retry).toHaveBeenCalledTimes(1);
 });
 
 test('после неудачи «Открыть» снова работает', async () => {

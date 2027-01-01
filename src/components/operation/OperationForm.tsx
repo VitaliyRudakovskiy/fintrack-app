@@ -166,7 +166,11 @@ export function OperationForm(params: OperationFormProps) {
     (meFailed && !me) ||
     (categoriesFailed && !categories) ||
     // Без суммы копилки записать можно, поэтому полоса самой операции важнее.
-    (fromSavings && savingsFailed && shortage === null && (outdated || (!savings && !form.banner)));
+    (fromSavings &&
+      savingsFailed &&
+      shortage === null &&
+      !form.canRepeat &&
+      (outdated || (!savings && !form.banner)));
 
   // По ответу, а не по состоянию экрана: к этому времени его могли закрыть.
   const settle = async (attempt: Promise<MoneyState | null>) => {
