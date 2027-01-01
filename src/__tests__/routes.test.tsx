@@ -35,8 +35,9 @@ function ClosedGoals() {
 
 const context = requireContextWithOverrides('src/app', { 'goals/closed': ClosedGoals });
 
-/** Заголовок «Главной». */
+/** Заголовки «Главной» и «Накоплений». */
 const HOME = 'Мой баланс, BYN';
+const SAVINGS = 'Общая копилка, BYN';
 const MENU = ['Главная', 'Операции', 'Накопления', 'Отчёт'];
 const SLIDE_UP = 'slide_from_bottom';
 const SLIDE_SIDE = 'slide_from_right';
@@ -85,7 +86,7 @@ const nested = () =>
 test.each([
   ['/', 'Главная', HOME],
   ['/operations', 'Операции', 'Операции'],
-  ['/savings', 'Накопления', 'Накопления'],
+  ['/savings', 'Накопления', SAVINGS],
   ['/report', 'Отчёт', 'Отчёт'],
 ])('раздел %s: пункт меню «%s» и заголовок «%s»', async (path, tab, heading) => {
   await open(path);
@@ -151,7 +152,7 @@ test('«+» открывает запись поверх раздела, дво�
   expect(nested()).toHaveLength(1);
 
   await press(find('button', 'Закрыть'));
-  expect(title()).toEqual(['Накопления']);
+  expect(title()).toEqual([SAVINGS]);
   expect(activeTab()).toEqual(['Накопления']);
 });
 

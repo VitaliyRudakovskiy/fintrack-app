@@ -8,6 +8,7 @@ import { ChartBarIcon } from 'phosphor-react-native/src/icons/ChartBar';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { CheckCircleIcon } from 'phosphor-react-native/src/icons/CheckCircle';
 import { CircleIcon } from 'phosphor-react-native/src/icons/Circle';
+import { ClockCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ClockCounterClockwise';
 import { CoinsIcon } from 'phosphor-react-native/src/icons/Coins';
 import { EyeIcon } from 'phosphor-react-native/src/icons/Eye';
 import { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
@@ -28,6 +29,7 @@ import { XIcon } from 'phosphor-react-native/src/icons/X';
 export const interfaceIcons = {
   'caret-left': CaretLeftIcon,
   'caret-right': CaretRightIcon,
+  'clock-counter-clockwise': ClockCounterClockwiseIcon,
   'caret-down': CaretDownIcon,
   x: XIcon,
   plus: PlusIcon,
