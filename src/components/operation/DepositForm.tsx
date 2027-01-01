@@ -29,7 +29,7 @@ import { parseMoney } from '@/lib/money';
 import { spacing } from '@/theme/layout';
 
 import { MoneyFormLayout } from './MoneyFormLayout';
-import { LOST_GOAL, refusedGoal } from './moneyFormState';
+import { LOST_GOAL, NO_RESPONSE, refusedGoal } from './moneyFormState';
 import { useDepositMoney } from './useDepositMoney';
 import { useEntryLayout } from './useEntryLayout';
 
@@ -96,6 +96,11 @@ export function DepositForm(params: DepositParams) {
   const goalsFailed = goals.isError && (!goals.data || (typeof recipient === 'number' && !goal));
   const meFailed = me.isError && !me.data;
   const savingsFailed = savings.isError && !savings.data;
+  const failed =
+    retrying ||
+    meFailed ||
+    // Для повтора эти данные не нужны, а вторая «Повторить» только запутала бы.
+    (!form.canRepeat && (goalsFailed || (toSavings && savingsFailed)));
 
   return (
     <MoneyFormLayout
@@ -112,7 +117,13 @@ export function DepositForm(params: DepositParams) {
           </View>
         </View>
       }
-      banner={lost ? { message: LOST_GOAL[lost] } : form.banner}
+      banner={
+        form.canRepeat
+          ? { icon: 'wifi-slash', message: NO_RESPONSE }
+          : lost
+            ? { message: LOST_GOAL[lost] }
+            : form.banner
+      }
       keypad={
         noteFocused
           ? undefined
@@ -122,14 +133,20 @@ export function DepositForm(params: DepositParams) {
               disabled: form.locked,
             }
       }
-      button={{
-        title: cents === 0 ? 'Введите сумму' : toSavings ? 'Пополнить копилку' : 'Пополнить цель',
-        onPress: () => {
-          if (input) void form.send(input);
-        },
-        loading: form.sending,
-        disabled: !form.sending && (form.locked || !input || !me.data || (!toSavings && !goal)),
-      }}
+      button={
+        form.canRepeat
+          ? { title: 'Повторить', onPress: () => void form.repeat(), loading: form.repeating }
+          : {
+              title:
+                cents === 0 ? 'Введите сумму' : toSavings ? 'Пополнить копилку' : 'Пополнить цель',
+              onPress: () => {
+                if (input) void form.send(input);
+              },
+              loading: form.sending,
+              disabled:
+                !form.sending && (form.locked || !input || !me.data || (!toSavings && !goal)),
+            }
+      }
     >
       <View style={[styles.content, compact && styles.compact]}>
         <View role="group" aria-label="Куда" style={styles.chips}>
@@ -181,9 +198,7 @@ export function DepositForm(params: DepositParams) {
             />
           )}
         </LayerStack>
-        {retrying || meFailed || goalsFailed || (toSavings && savingsFailed) ? (
-          <LoadError variant="inline" retrying={retrying} onRetry={retry} />
-        ) : null}
+        {failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : null}
         <View style={styles.note}>
           <NoteInput
             value={draft.note}
