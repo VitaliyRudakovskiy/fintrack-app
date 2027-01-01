@@ -253,7 +253,6 @@ describe('отправка', () => {
     [404, 'not_found'],
     [409, 'conflict'],
     [409, 'insufficient_funds'],
-    [429, 'too_many_requests'],
   ])('AC3. отказ %d %s: failed, запись удалена', async (status, code) => {
     replyOnce(answer(refusal(status, code)));
     const view = await show('savingsDeposit');
@@ -295,6 +294,8 @@ describe('отправка', () => {
 const NO_ANSWER: [string, Reply, object][] = [
   ['500', answer(refusal(500, 'internal_error')), { status: 500 }],
   ['502', answer(refusal(502, 'bad_gateway')), { status: 502 }],
+  ['408', answer(refusal(408, 'request_timeout')), { status: 408 }],
+  ['429', answer(refusal(429, 'too_many_requests')), { status: 429 }],
   ['сеть', offline, { reason: 'network' }],
   ['HTML при 404', answer(response(404, '<html>')), { reason: 'bad_response', status: 404 }],
   ['HTML при 200', answer(response(200, '<html>')), { reason: 'bad_response', status: 200 }],
@@ -310,6 +311,15 @@ describe('нет ответа', () => {
     expect(view.now).toMatchObject({ status: 'noResponse', error, operation: stored() });
     expect(entries.get(KEY)).toBe(storedAtFetch[0]);
     expect(entries.has(KEY)).toBe(true);
+  });
+
+  test('429 после записи на сервере: повтор с тем же ключом и телом', async () => {
+    replyOnce(answer(refusal(429, 'too_many_requests')));
+    const view = await show('savingsDeposit');
+    await run(() => view.now.submit(DEPOSIT));
+    const state = await run(() => view.now.retry());
+    expect(state.status).toBe('done');
+    expect(sent(1)).toEqual(sent(0));
   });
 
   test('AC4. таймаут', async () => {
@@ -1143,8 +1153,8 @@ describe('AC15. обновление данных', () => {
     ['409', answer(refusal(409, 'conflict')), 1],
     ['500', answer(refusal(500, 'internal_error')), 1],
     ['сеть', offline, 1],
+    ['429', answer(refusal(429, 'too_many_requests')), 1],
     ['400', answer(refusal(400, 'validation_error')), 0],
-    ['429', answer(refusal(429, 'too_many_requests')), 0],
     ['401', answer(refusal(401, 'unauthorized')), 0],
   ])('%s', async (_name, reply, calls) => {
     replyOnce(reply);

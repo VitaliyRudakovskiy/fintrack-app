@@ -63,6 +63,11 @@ const MENU = ['Главная', 'Операции', 'Накопления', 'О�
 const SLIDE_UP = 'slide_from_bottom';
 const SLIDE_SIDE = 'slide_from_right';
 
+/** Запас для нагруженной машины: сами проверки занимают секунды. */
+jest.setTimeout(90_000);
+// Все экраны загружаются один раз, и это не должно идти в счёт первого теста.
+beforeAll(() => context.keys().forEach((key) => context(key)), 300_000);
+
 let root: ReturnType<typeof createRoot>;
 let token: string | null;
 

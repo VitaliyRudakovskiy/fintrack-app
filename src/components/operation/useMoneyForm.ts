@@ -20,6 +20,7 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
   const { status, operation } = state;
   const { show } = useSnackbar();
   const closed = useRef(false);
+  const discarding = useRef(false);
   const [lastResult, setLastResult] = useState<MoneyState>();
   const [repeating, setRepeating] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -59,11 +60,15 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
   };
 
   const leave = async () => {
+    // Второму вызову discard ответит false, хотя первый ещё удаляет запись.
+    if (discarding.current) return;
+    discarding.current = true;
     // Состояние освободится раньше, чем экран уедет: прежний ввод отпирать нельзя.
     setLeaving(true);
     if (await discard()) {
       router.dismissTo(PLACES[kind].list);
     } else {
+      discarding.current = false;
       setLeaving(false);
       show({ message: 'Не получилось. Попробуйте ещё раз', tone: 'error' });
     }

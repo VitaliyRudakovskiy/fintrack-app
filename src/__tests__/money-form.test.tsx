@@ -85,6 +85,35 @@ test('операцию не удалось забыть: перехода нет
   expect(form.banner?.actionLabel).toBe('Открыть накопления');
 });
 
+test('второе нажатие, пока операция забывается: один discard, ложной ошибки нет', async () => {
+  const slow = deferred<boolean>();
+  // Второй вызов занятое хранилище отклоняет сразу.
+  discard.mockReturnValueOnce(slow.promise).mockResolvedValue(false);
+  await show(EXPIRED);
+  const leave = form.banner?.onAction;
+  await act(async () => {
+    leave?.();
+    leave?.();
+  });
+  await act(async () => form.banner?.onAction?.());
+  expect(discard).toHaveBeenCalledTimes(1);
+  expect(mockShow).not.toHaveBeenCalled();
+  expect(form.locked).toBe(true);
+
+  await act(async () => slow.resolve(true));
+  expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/savings']]);
+  expect(form.locked).toBe(true);
+});
+
+test('после неудачи «Открыть» снова работает', async () => {
+  await show(EXPIRED);
+  discard.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await act(async () => form.banner?.onAction?.());
+  await act(async () => form.banner?.onAction?.());
+  expect(discard).toHaveBeenCalledTimes(2);
+  expect(router.dismissTo).toHaveBeenCalledTimes(1);
+});
+
 test('операция забыта: переход к списку, прежний ввод не отпирается', async () => {
   const slow = deferred<boolean>();
   discard.mockReturnValue(slow.promise);

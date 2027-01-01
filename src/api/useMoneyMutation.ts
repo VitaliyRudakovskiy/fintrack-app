@@ -232,10 +232,14 @@ async function finish(key: string): Promise<void> {
   finishedKeys.add(key);
 }
 
+/** Так отвечает и прокси хостинга, хотя запрос мог дойти до сервера и выполниться. */
+const UNCERTAIN_STATUSES = [408, 429];
+
 function isRefusal(error: unknown): error is ApiError {
   if (!(error instanceof ApiError) || error.status === 401) return false;
   // Сервер отвечает так, только если операция с этим ключом уже записана: это не отказ.
   if (error.code === 'idempotency_conflict') return false;
+  if (UNCERTAIN_STATUSES.includes(error.status)) return false;
   return error.status >= 400 && error.status < 500;
 }
 
