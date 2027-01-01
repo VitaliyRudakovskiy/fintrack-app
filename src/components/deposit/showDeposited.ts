@@ -1,12 +1,13 @@
 import { cancelDeposit, type CancelTarget } from '@/api/cancelDeposit';
-import { LOST_GOAL } from '@/components/operation/moneyFormState';
 import { showWithCancel, type Show } from '@/components/operation/showWithCancel';
 import { formatMoney } from '@/lib/money';
 
+import { CANCEL_RESULT } from './cancelDepositText';
+
 const RESULTS = {
-  cancelled: { tone: 'success', message: 'Пополнение отменено' },
-  spent: { tone: 'error', message: 'Деньги из копилки уже потрачены' },
-  archived: { tone: 'error', message: LOST_GOAL.closed },
+  cancelled: { tone: 'success', message: CANCEL_RESULT.cancelled },
+  spent: { tone: 'error', message: CANCEL_RESULT.spent },
+  archived: { tone: 'error', message: CANCEL_RESULT.archived },
   failed: { tone: 'error', message: 'Не удалось отменить. Попробуйте в списке пополнений' },
   signedOut: null,
 } as const;

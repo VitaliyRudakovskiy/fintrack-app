@@ -30,6 +30,7 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
+jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: jest.fn() }) }));
 jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
 jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
 jest.mock('@/api/profiles', () => ({ getProfiles: jest.fn() }));
@@ -98,7 +99,7 @@ const pull = async () => {
   await wait(0);
 };
 
-test('свои «Вы», чужие по имени, даты по Минску, строки не нажимаются', async () => {
+test('свои «Вы», чужие по имени, даты по Минску, строки нажимаются', async () => {
   const { container } = await show();
   for (const text of [
     'Пополнения',
@@ -114,7 +115,12 @@ test('свои «Вы», чужие по имени, даты по Минску,
   }
   expect(byText(container, 'Максим')).toHaveLength(2);
   expect(byText(container, 'Вы')).toHaveLength(1);
-  expect(labels(container)).toEqual(['Назад']);
+  expect(labels(container)).toEqual([
+    'Назад',
+    'Вы, Сегодня, 500 рублей',
+    'Максим, Вчера, С премии, 100 рублей',
+    'Максим, 5 ноября 2025, 100 рублей',
+  ]);
   expect(load.mock.calls).toEqual([[{ limit: 100, offset: 0 }, expect.any(AbortSignal)]]);
 });
 

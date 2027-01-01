@@ -91,21 +91,27 @@ const expectGone = () => {
   expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/savings']]);
 };
 
-test.each<[string, Partial<Goal>, string]>([
-  ['активная', {}, 'Накоплено 1\u00A0240,00'],
+test.each<[string, Partial<Goal>, string, string[]]>([
+  [
+    'активная',
+    {},
+    'Накоплено 1\u00A0240,00',
+    ['Вы, 28 декабря, 100 рублей', 'Максим, 28 декабря, 100 рублей'],
+  ],
   [
     'закрытая',
     { status: 'archived', current_cents: 0, archived_amount_cents: 310000 },
     'Потрачено 3\u00A0100,00',
+    [],
   ],
-])('%s: название, сумма, пополнения этой цели, строки не нажимаются', async (...args) => {
-  const [, fields, caption] = args;
+])('%s: название, сумма, пополнения этой цели, нажимаются только у активной', async (...args) => {
+  const [, fields, caption, rows] = args;
   loadGoal.mockResolvedValue({ ...GOAL, ...fields });
   const { container } = await show();
   for (const text of ['Пополнения', 'Ноутбук', caption, 'Вы', 'Максим', '28 декабря']) {
     expect([text, sees(container, text)]).toEqual([text, true]);
   }
-  expect(labels(container)).toEqual(['Назад']);
+  expect(labels(container)).toEqual(['Назад', ...rows]);
   expect(load.mock.calls).toEqual([[7, { limit: 100, offset: 0 }, expect.any(AbortSignal)]]);
 });
 

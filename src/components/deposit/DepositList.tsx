@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { queryKeys } from '@/api/keys';
+import type { Deposit } from '@/api/deposits';
 import { getProfiles } from '@/api/profiles';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useMe } from '@/api/useMe';
@@ -28,6 +29,8 @@ type DepositListProps = {
   owner?: Pick<UseQueryResult, 'data' | 'isError' | 'refetch'>;
   /** Экран уже закрывается сам, сообщать об ошибке незачем. */
   hideError?: boolean;
+  /** Нажатие на пополнение; без него строки не нажимаются. */
+  onPress?: (deposit: Deposit) => void;
   /** Данные экрана, которые нужно обновлять вместе с профилями. */
   refreshed: readonly QueryKey[];
 };
@@ -38,6 +41,7 @@ export function DepositList({
   header,
   owner,
   hideError = false,
+  onPress,
   refreshed,
 }: DepositListProps) {
   const today = useToday();
@@ -77,7 +81,13 @@ export function DepositList({
       renderItem={({ item }) =>
         ready ? (
           <View style={styles.row}>
-            <DepositItem deposit={item} me={ready.me} profiles={ready.profiles} today={today} />
+            <DepositItem
+              deposit={item}
+              me={ready.me}
+              profiles={ready.profiles}
+              today={today}
+              onPress={onPress && (() => onPress(item))}
+            />
           </View>
         ) : null
       }
@@ -115,7 +125,15 @@ export function DepositList({
         )
       }
       ListFooterComponent={
-        !ready || !hasMore ? undefined : (
+        !ready ? undefined : !hasMore ? (
+          onPress && ready.items.length > 0 ? (
+            <View style={styles.side}>
+              <AppText variant="caption" color="ink-3">
+                Нажмите на пополнение, чтобы отменить его.
+              </AppText>
+            </View>
+          ) : undefined
+        ) : (
           <View style={styles.side}>
             {list.moreFailed || more.retrying ? (
               <LoadError variant="inline" retrying={more.retrying} onRetry={more.retry} />
