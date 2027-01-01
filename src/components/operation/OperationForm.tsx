@@ -7,6 +7,7 @@ import { ApiError } from '@/api/client';
 import { currentSession } from '@/api/currentSession';
 import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
+import { useSession } from '@/api/session';
 import type { Transaction } from '@/api/transactions';
 import { useMe } from '@/api/useMe';
 import { useOrderedCategories } from '@/api/useOrderedCategories';
@@ -45,6 +46,7 @@ import {
 import { shortageCents } from './shortage';
 import { showRecorded } from './showRecorded';
 import { SourceSheet } from './SourceSheet';
+import { UnknownResultDialog } from './UnknownResultDialog';
 import { useBlurOnKeyboardHide } from './useBlurOnKeyboardHide';
 import { useOperationMoney } from './useOperationMoney';
 
@@ -84,7 +86,22 @@ export function OperationForm(params: OperationFormProps) {
     queryFn: ({ signal }) => getSavings(signal),
     enabled: fromSavings,
   });
-  const form = useOperationMoney(source, me?.id ?? null);
+  const [closing, setClosing] = useState(false);
+  const [openFailed, setOpenFailed] = useState(false);
+  const askClose = () => {
+    setOpenFailed(false);
+    // «Назад» браузера доходит и сюда, поверх открытого окна: тогда оно закрывается.
+    setClosing(!closing);
+  };
+  const { status: sessionStatus } = useSession();
+  const form = useOperationMoney(
+    source,
+    me?.id ?? null,
+    // Сеанс закончился: вместо формы будет вход.
+    sessionStatus === 'signedIn' ? askClose : undefined,
+  );
+  // Исход стал известен, пока окно открыто: спрашивать больше не о чем.
+  if (closing && !form.unsure) setClosing(false);
   const reloadCategories = () => queryClient.refetchQueries({ queryKey: queryKeys.categories });
   const { retrying, retry } = useRetry(() =>
     Promise.all([
@@ -176,6 +193,12 @@ export function OperationForm(params: OperationFormProps) {
     void settle(form.send(input));
   };
 
+  const repeat = () => void settle(form.repeat());
+  const openList = async () => {
+    setOpenFailed(false);
+    if ((await form.leave()) === false) setOpenFailed(true);
+  };
+
   // Ждём остаток, которого не хватило: по прежнему сервер отказал бы снова.
   const reloading = outdated && (savingsFetching || !savingsFailed);
   const shortageBanner = (missing: number) => {
@@ -204,9 +227,15 @@ export function OperationForm(params: OperationFormProps) {
               title="Из копилки"
               color="on-savings"
               leftDisabled={form.closeBlocked}
+              onLeftPress={form.unsure ? askClose : undefined}
             />
           ) : (
-            <ScreenHeader left="close" color="on-personal" leftDisabled={form.closeBlocked}>
+            <ScreenHeader
+              left="close"
+              color="on-personal"
+              leftDisabled={form.closeBlocked}
+              onLeftPress={form.unsure ? askClose : undefined}
+            >
               <View style={styles.types}>
                 <SegmentedControl
                   variant="personal"
@@ -265,7 +294,7 @@ export function OperationForm(params: OperationFormProps) {
         form.canRepeat
           ? {
               title: 'Повторить',
-              onPress: () => void settle(form.repeat()),
+              onPress: repeat,
               loading: form.repeating,
             }
           : {
@@ -330,6 +359,17 @@ export function OperationForm(params: OperationFormProps) {
           />
         </View>
       </View>
+      <UnknownResultDialog
+        visible={closing}
+        type={type}
+        onRepeat={() => {
+          setClosing(false);
+          repeat();
+        }}
+        onOpenList={() => void openList()}
+        onDismiss={() => setClosing(false)}
+        failed={openFailed}
+      />
       <SourceSheet
         value={source}
         amountCents={cents}

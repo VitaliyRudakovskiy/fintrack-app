@@ -1,3 +1,6 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
+
 import { queryKeys } from '@/api/keys';
 import { useSlowFirstLoad } from '@/api/slowRequests';
 import { TabScreen } from '@/components/navigation/TabScreen';
@@ -9,8 +12,19 @@ import { filterQuery, useOperationFilters } from '@/lib/operationFilters';
 import { usePeriod } from '@/lib/period';
 
 export default function OperationsScreen() {
-  const { from, to } = usePeriod();
-  const query = filterQuery(useOperationFilters().filters);
+  const { from, to, showDate } = usePeriod();
+  const { filters, reset } = useOperationFilters();
+  const query = filterQuery(filters);
+
+  // Фильтр или период спрятали бы операцию, которую человек пришёл проверить: он ввёл бы её снова.
+  const { reveal } = useLocalSearchParams<{ reveal?: string }>();
+  useEffect(() => {
+    if (!reveal) return;
+    router.setParams({ reveal: undefined });
+    reset();
+    showDate(reveal);
+  }, [reveal, reset, showDate]);
+
   const waking = useSlowFirstLoad([
     queryKeys.transactions.pages({ from, to, ...query }),
     queryKeys.categories,

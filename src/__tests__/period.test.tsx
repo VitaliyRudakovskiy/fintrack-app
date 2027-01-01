@@ -34,8 +34,7 @@ const shown = () => {
   const { from, to, label } = period();
   return [from, to, label];
 };
-const setMonth = (year: number, month: number) =>
-  act(async () => period().setMonth(year, month));
+const setMonth = (year: number, month: number) => act(async () => period().setMonth(year, month));
 async function setRange(from: string, to: string) {
   let accepted: boolean | undefined;
   await act(async () => {
@@ -65,6 +64,20 @@ test.each([
   ['2026-12-31T21:30:00Z', JANUARY],
 ])('в %s по умолчанию месяц по Минску', async (now, expected) => {
   await start(now);
+  expect(shown()).toEqual(expected);
+});
+
+test.each([
+  ['2026-12-31', ['2026-12-10', '2026-12-31', '10–31 дек']],
+  ['2026-12-09', DECEMBER],
+  ['2026-11-30', ['2026-11-01', '2026-11-30', 'Ноябрь']],
+  ['2025-12-20', ['2025-12-01', '2025-12-31', 'Декабрь 2025']],
+  ['', ['2026-12-10', '2026-12-31', '10–31 дек']],
+  ['2026-02-31', ['2026-12-10', '2026-12-31', '10–31 дек']],
+])('показать день «%s»: %j', async (date, expected) => {
+  await start('2026-12-15T10:00:00Z');
+  await setRange('2026-12-10', '2026-12-31');
+  await act(async () => period().showDate(date));
   expect(shown()).toEqual(expected);
 });
 

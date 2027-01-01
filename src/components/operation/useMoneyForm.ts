@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
+import { invalidateAfter } from '@/api/invalidate';
 import { useMoneyMutation, type MoneyState } from '@/api/useMoneyMutation';
 import { useSnackbar } from '@/components/ui/Snackbar';
+import type { ISODate } from '@/lib/dates';
 import { goBackOrHome } from '@/lib/navigation';
 import type { MoneyInput } from '@/lib/pendingOperation';
 
@@ -16,7 +18,12 @@ const PLACES = {
 } as const satisfies Record<FormKind, Record<string, string>>;
 
 /** Отправка денежной формы: блокировка, полоса ошибки и закрытие после успеха. */
-export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | null) {
+export function useMoneyForm<K extends FormKind>(
+  kind: K,
+  profileId: number | null,
+  /** Форму закрывают, а исход операции неизвестен. Без него она закрывается сразу. */
+  onUnsureClose?: () => void,
+) {
   const { submit, retry, discard, ...state } = useMoneyMutation(kind, profileId);
   const { status, operation } = state;
   const { show } = useSnackbar();
@@ -26,11 +33,16 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
   const [lastResult, setLastResult] = useState<MoneyState>();
   const [repeating, setRepeating] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  /** Операция забыта, дальше её список. */
+  const [left, setLeft] = useState<{ date?: ISODate } | null>(null);
   const [finished, setFinished] = useState(false);
   // Другая открытая форма сбросит общий done, а эта ещё может уезжать с прежним вводом.
   if (status === 'done' && !finished) setFinished(true);
 
-  useBlockClose(status === 'sending');
+  const banner: MoneyBanner = moneyBanner(kind, state, lastResult);
+  const repeatable = banner?.action?.kind === 'retry';
+  const unsure = repeatable && !repeating && onUnsureClose !== undefined;
+  useBlockClose(status === 'sending' || unsure, unsure ? onUnsureClose : undefined);
 
   useEffect(() => {
     closed.current = false;
@@ -42,6 +54,13 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
   useEffect(() => {
     if (status === 'done') goBackOrHome();
   }, [status]);
+
+  // Уйти можно только после того, как снята блокировка закрытия.
+  useEffect(() => {
+    if (!left) return;
+    const { list } = PLACES[kind];
+    router.dismissTo(left.date ? { pathname: list, params: { reveal: left.date } } : list);
+  }, [left, kind]);
 
   const send = async (attempt: () => Promise<MoneyState>): Promise<MoneyState> => {
     setLastResult(undefined);
@@ -57,7 +76,7 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
 
   const repeat = async (): Promise<MoneyState | null> => {
     // Второй вызов вернулся бы сразу и снял бы признак повтора, который ещё идёт.
-    if (running.current) return null;
+    if (running.current || discarding.current) return null;
     running.current = true;
     setRepeating(true);
     const result = await send(retry);
@@ -66,25 +85,32 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
     return result;
   };
 
-  const leave = async () => {
+  /** Забывает операцию и открывает список; false: не получилось, null: уже выполняется. */
+  const leave = async (): Promise<boolean | null> => {
     // Второму вызову discard ответит false, хотя первый ещё удаляет запись.
-    if (discarding.current) return;
+    if (discarding.current) return null;
     discarding.current = true;
     // Состояние освободится раньше, чем экран уедет: прежний ввод отпирать нельзя.
     setLeaving(true);
-    if (await discard()) {
-      router.dismissTo(PLACES[kind].list);
+    const body = operation?.body;
+    const forgotten = await discard();
+    if (forgotten) {
+      // Операция могла записаться уже после прошлого обновления.
+      void invalidateAfter(kind);
+      setLeft({ date: body && 'date' in body ? body.date : undefined });
     } else {
       discarding.current = false;
       setLeaving(false);
-      show({ message: 'Не получилось. Попробуйте ещё раз', tone: 'error' });
     }
+    return forgotten;
   };
 
-  const banner: MoneyBanner = moneyBanner(kind, state, lastResult);
   const actions = {
     retry: () => void repeat(),
-    leave: () => void leave(),
+    leave: () =>
+      void leave().then((left) => {
+        if (left === false) show({ message: 'Не получилось. Попробуйте ещё раз', tone: 'error' });
+      }),
     open: () => router.replace(PLACES[kind].other),
   };
   const busy = status === 'sending' || finished;
@@ -107,9 +133,12 @@ export function useMoneyForm<K extends FormKind>(kind: K, profileId: number | nu
       onAction: banner.action && actions[banner.action.kind],
     },
     /** Операцию можно отправить ещё раз, или такой повтор уже идёт. */
-    canRepeat: banner?.action?.kind === 'retry' || (repeating && !finished),
+    canRepeat: repeatable || (repeating && !finished),
+    /** Закрыть форму сразу нельзя: вызовется onUnsureClose. */
+    unsure,
     repeating,
     repeat,
+    leave,
     send: (input: MoneyInput<K>) => send(() => submit(input)),
     /** Ввод изменился: прежний отказ больше не относится к нему. */
     clearRefusal: () => setLastResult(undefined),

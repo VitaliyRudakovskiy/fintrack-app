@@ -5,12 +5,14 @@ import { requireContextWithOverrides } from 'expo-router/build/testing-library/c
 import { act, useEffect } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
+import { NoResponseError } from '@/api/client';
 import { queryClient } from '@/api/queryClient';
 import { useSession } from '@/api/session';
 import ReportScreen from '@/app/(tabs)/report';
 import ClosedGoalsScreen from '@/app/goals/closed';
 import { useSnackbar } from '@/components/ui/Snackbar';
 import { getItem } from '@/lib/storage';
+import { STORAGE_KEYS } from '@/lib/storageKeys';
 import { byRole, flatStyle, press } from '@/test-utils/render';
 
 jest.mock('@/lib/storage', () => ({
@@ -19,10 +21,11 @@ jest.mock('@/lib/storage', () => ({
   removeItem: async () => true,
 }));
 /** Без ответа экраны остаются в загрузке: здесь почти нигде данные не нужны. */
-const mockRequest = jest.fn<Promise<unknown>, [method: string, path: string]>();
+type Options = { query?: { from?: string } };
+const mockRequest = jest.fn<Promise<unknown>, [method: string, path: string, options?: Options]>();
 jest.mock('@/api/client', () => ({
   ...jest.requireActual('@/api/client'),
-  request: (method: string, path: string) => mockRequest(method, path),
+  request: (method: string, path: string, options?: Options) => mockRequest(method, path, options),
 }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'aaaaaaaa-0000-4000-8000-000000000001' }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
@@ -232,6 +235,61 @@ test('запись расхода: пока идёт отправка, «Наз�
   await act(async () => finish({ id: 5 }));
   expect(nested()).toHaveLength(0);
   expect(title()).toEqual(['Операции']);
+});
+
+test('нет ответа: «Назад» спрашивает, «Открыть операции» показывает операцию прошлого месяца', async () => {
+  const spent = { id: 5, amount_cents: 500, type: 'expense', category_id: 1, author_id: 1 };
+  const old = { ...spent, date: '2025-03-20', source: 'manual', note: '', created_at: '' };
+  const from: string[] = [];
+  mockRequest.mockImplementation((method, path, options) => {
+    if (method === 'POST') return Promise.reject(new NoResponseError('network', null));
+    if (path === '/auth/me') {
+      return Promise.resolve({ id: 1, name: 'Анна', balance_cents: 100, salary_dates: [] });
+    }
+    if (path === '/categories') return Promise.resolve([{ id: 1, name: 'Кафе', type: 'expense' }]);
+    if (!options?.query?.from) return new Promise(() => {});
+    from.push(options.query.from);
+    return Promise.resolve(options.query.from === '2025-03-01' ? [old] : []);
+  });
+  const pending = {
+    kind: 'transaction',
+    key: 'aaaaaaaa-0000-4000-8000-000000000001',
+    profileId: 1,
+    createdAt: Date.now(),
+    body: { amount_cents: 500, type: 'expense', category_id: 1, date: '2025-03-20' },
+  };
+  jest.mocked(getItem).mockImplementation(async (key) => ({
+    ok: true,
+    value: key === STORAGE_KEYS.token ? token : JSON.stringify(pending),
+  }));
+  const asks = () =>
+    byRole(root.container, 'header').some((node) =>
+      node.children.includes('Расход мог записаться'),
+    );
+
+  await open('/');
+  await press(find('button', 'Записать операцию'));
+  expect(find('button', 'Повторить')).toBeDefined();
+  await goBack();
+  expect(asks()).toBe(true);
+  expect(nested()).toHaveLength(1);
+  // Ещё одно «Назад» закрывает только окно.
+  await goBack();
+  expect(asks()).toBe(false);
+  expect(nested()).toHaveLength(1);
+
+  await press(find('button', 'Закрыть'));
+  expect(asks()).toBe(true);
+  await press(
+    byRole(root.container, 'button').findLast(
+      (node) => node.props.accessibilityLabel === 'Открыть операции',
+    )!,
+  );
+  expect(nested()).toHaveLength(0);
+  expect(title()).toEqual(['Операции', '20 марта 2025']);
+  expect(from.at(-1)).toBe('2025-03-01');
+  expect(find('button', 'Кафе, минус 5 рублей')).toBeDefined();
+  expect(mockRequest.mock.calls.filter(([method]) => method === 'POST')).toHaveLength(0);
 });
 
 describe('вход', () => {

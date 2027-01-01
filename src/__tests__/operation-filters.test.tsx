@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { act, createElement as mockCreateElement, type ReactNode } from 'react';
 import type { TestInstance } from 'test-renderer';
 
@@ -26,8 +27,11 @@ jest.mock('@/components/ui/RefreshScrollView', () => ({
     return mockCreateElement('ScrollView', null, props.children);
   },
 }));
+const mockParams: { reveal?: string } = {};
+const mockShowDate = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { navigate: jest.fn() },
+  router: { navigate: jest.fn(), setParams: jest.fn() },
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void) => mockFocusEffect(effect),
   useIsFocused: () => true,
 }));
@@ -36,7 +40,12 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
 jest.mock('@/lib/period', () => ({
-  usePeriod: () => ({ from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' }),
+  usePeriod: () => ({
+    from: '2026-12-01',
+    to: '2026-12-31',
+    label: 'Декабрь',
+    showDate: mockShowDate,
+  }),
 }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 jest.mock('@/api/profiles', () => ({
@@ -96,13 +105,13 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-const show = () =>
-  renderScreen(
-    <OperationFiltersProvider>
-      <Probe />
-      <OperationsScreen />
-    </OperationFiltersProvider>,
-  );
+const screen = () => (
+  <OperationFiltersProvider>
+    <Probe />
+    <OperationsScreen />
+  </OperationFiltersProvider>
+);
+const show = () => renderScreen(screen());
 const set = async (filters: Partial<OperationFilters>) => {
   await act(async () =>
     current.setFilters({ type: null, categoryId: null, authorId: null, ...filters }),
@@ -184,6 +193,24 @@ test('пока новый список грузится, чипы на мест�
   await wait(0);
   expect(sees(container, 'Здесь появятся расходы и доходы')).toBe(false);
   expect(button(container, 'Записать')).toBeUndefined();
+});
+
+describe('после записи с неизвестным исходом', () => {
+  afterEach(() => {
+    delete mockParams.reveal;
+  });
+
+  test('фильтры сняты, месяц операции открыт, параметр убран', async () => {
+    const { container, rerender } = await show();
+    await set({ type: 'expense', categoryId: 1 });
+    expect(button(container, 'Тип')).toBeUndefined();
+    mockParams.reveal = '2026-11-20';
+    await rerender(screen());
+    await wait(0);
+    expect(button(container, 'Тип')).toBeDefined();
+    expect(mockShowDate.mock.calls).toEqual([['2026-11-20']]);
+    expect(jest.mocked(router.setParams).mock.calls).toEqual([[{ reveal: undefined }]]);
+  });
 });
 
 test('категорию удалили: фильтр снят, остальные на месте', async () => {

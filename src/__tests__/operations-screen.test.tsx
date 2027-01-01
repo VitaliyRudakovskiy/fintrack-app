@@ -25,8 +25,11 @@ jest.mock('@/components/ui/RefreshScrollView', () => ({
     return mockCreateElement('ScrollView', null, props.children);
   },
 }));
+let mockParams: { reveal?: string } = {};
+const mockShowDate = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { navigate: jest.fn() },
+  router: { navigate: jest.fn(), setParams: jest.fn() },
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => void) => mockFocusEffect(effect),
   useIsFocused: () => true,
 }));
@@ -35,7 +38,12 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
 jest.mock('@/lib/period', () => ({
-  usePeriod: () => ({ from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' }),
+  usePeriod: () => ({
+    from: '2026-12-01',
+    to: '2026-12-31',
+    label: 'Декабрь',
+    showDate: mockShowDate,
+  }),
 }));
 jest.mock('@/api/useMe', () => ({ useMe: () => ({ data: { id: 1 } }) }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
@@ -70,6 +78,7 @@ let server: Transaction[];
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-12-30T10:00:00Z') });
   jest.mocked(router.navigate).mockClear();
+  mockParams = {};
   loadCategories.mockReset().mockResolvedValue(CATEGORIES as never);
   loadProfiles.mockReset().mockResolvedValue(PROFILES);
   server = [

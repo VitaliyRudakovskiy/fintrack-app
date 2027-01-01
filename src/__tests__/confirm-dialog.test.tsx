@@ -47,8 +47,7 @@ const confirmButton = (container: TestInstance) => byRole(container, 'button')[0
 const cancelButton = (container: TestInstance) => byRole(container, 'button')[1];
 const modal = (container: TestInstance) =>
   container.queryAll((node) => 'onRequestClose' in node.props)[0];
-const back = (container: TestInstance) =>
-  act(async () => modal(container).props.onRequestClose());
+const back = (container: TestInstance) => act(async () => modal(container).props.onRequestClose());
 
 test('закрытое ничего не рисует', async () => {
   const { container } = await renderUI(dialog({ visible: false }));
@@ -108,6 +107,36 @@ describe('отмена', () => {
     // Настоящий disabled в вебе вытолкнул бы фокус из окна.
     expect(cancelButton(container).props.accessibilityState).toMatchObject({ disabled: true });
     expect(cancelButton(container).props.onStartShouldSetResponder()).toBe(true);
+  });
+});
+
+describe('вторая кнопка делает другое действие', () => {
+  const onDismiss = jest.fn();
+  const scrim = (container: TestInstance) =>
+    container.queryAll((node) => node.props.testID === 'dialog-scrim')[0];
+  beforeEach(() => onDismiss.mockClear());
+
+  test('Escape, «Назад» и фон закрывают окно, кнопки их не вызывают', async () => {
+    const { container } = await renderUI(dialog({ onDismiss }));
+    await back(container);
+    await act(async () => scrim(container).props.onResponderRelease());
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    expect(onCancel).not.toHaveBeenCalled();
+    await press(cancelButton(container));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  test('при loading окно не закрыть', async () => {
+    const { container } = await renderUI(dialog({ onDismiss, loading: true }));
+    await back(container);
+    await act(async () => scrim(container).props.onResponderRelease());
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
+
+  test('без onDismiss нажатие на фон ничего не делает', async () => {
+    const { container } = await renderUI(dialog());
+    expect(scrim(container)).toBeUndefined();
   });
 });
 

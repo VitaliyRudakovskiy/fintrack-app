@@ -209,7 +209,9 @@ describe('незавершённая операция другого вида, �
     await tap(container, 'Открыть операции');
     await wait(0);
     expect(mockStored.size).toBe(0);
-    expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/operations']]);
+    expect(jest.mocked(router.dismissTo).mock.calls).toEqual([
+      [{ pathname: '/operations', params: { reveal: '2026-12-29' } }],
+    ]);
     expect(isDisabled(button(container, '1'))).toBe(true);
   });
 

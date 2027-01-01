@@ -3,10 +3,10 @@ import { useEffect } from 'react';
 
 const stay = () => {};
 
-/** Пока blocked, экран не закрывают ни кнопка «Назад», ни жест. */
-export function useBlockClose(blocked: boolean): void {
+/** Пока blocked, экран не закрывают ни кнопка «Назад», ни жест: вместо этого вызывается onBlocked. */
+export function useBlockClose(blocked: boolean, onBlocked: () => void = stay): void {
   const navigation = useNavigation();
-  usePreventRemove(blocked, stay);
+  usePreventRemove(blocked, onBlocked);
 
   useEffect(() => {
     navigation.setOptions({ gestureEnabled: !blocked });

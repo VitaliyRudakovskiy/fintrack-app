@@ -279,7 +279,9 @@ test('операцию завершила другая вкладка: «Пов�
 
   await tap(container, 'Открыть операции');
   await wait(0);
-  expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/operations']]);
+  expect(jest.mocked(router.dismissTo).mock.calls).toEqual([
+    [{ pathname: '/operations', params: { reveal: '2027-01-01' } }],
+  ]);
   // Пока экран уезжает, прежняя сумма на месте, но записать её нельзя.
   for (const label of ['1', RECORD]) expect(isDisabled(button(container, label))).toBe(true);
   expect(sendMoney).toHaveBeenCalledTimes(1);
@@ -309,7 +311,9 @@ test('запись устарела: отправки нет, «Открыть �
   await wait(0);
   expect(sendMoney).not.toHaveBeenCalled();
   expect(mockStored.size).toBe(0);
-  expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/operations']]);
+  expect(jest.mocked(router.dismissTo).mock.calls).toEqual([
+    [{ pathname: '/operations', params: { reveal: '2026-12-31' } }],
+  ]);
 });
 
 test('не завершено пополнение: расход не отправлен, «Открыть» ведёт к пополнению', async () => {

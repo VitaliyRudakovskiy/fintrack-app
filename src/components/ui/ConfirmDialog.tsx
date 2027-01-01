@@ -29,13 +29,15 @@ type ConfirmDialogProps = {
    * loading передавать и вместе с промисом: без него окно можно закрыть посреди действия.
    */
   onConfirm: () => void | Promise<unknown>;
-  /** Кнопка отмены, Escape и «Назад»; при loading не вызывается. */
+  /** Кнопка отмены; при loading не вызывается. Без onDismiss ещё Escape и «Назад». */
   onCancel: () => void;
+  /** Escape, «Назад» и нажатие на фон, когда вторая кнопка не отмена, а другое действие. */
+  onDismiss?: () => void;
   loading?: boolean;
   error?: string | null;
 };
 
-/** Нажатие на фон окно не закрывает. */
+/** Без onDismiss нажатие на фон окно не закрывает. */
 export function ConfirmDialog({ visible, ...props }: ConfirmDialogProps) {
   return visible ? <Dialog {...props} /> : null;
 }
@@ -48,6 +50,7 @@ function Dialog({
   cancelLabel,
   onConfirm,
   onCancel,
+  onDismiss,
   loading = false,
   error,
 }: Omit<ConfirmDialogProps, 'visible'>) {
@@ -88,6 +91,9 @@ function Dialog({
   const cancel = () => {
     if (!loading) onCancel();
   };
+  const dismiss = () => {
+    if (!loading) (onDismiss ?? onCancel)();
+  };
 
   return (
     <Modal
@@ -95,9 +101,19 @@ function Dialog({
       animationType="none"
       aria-label={title}
       onShow={() => setShown(true)}
-      onRequestClose={cancel}
+      onRequestClose={dismiss}
     >
       <View style={[styles.root, { backgroundColor: colors.scrim }]}>
+        {onDismiss ? (
+          // Не Pressable: он забрал бы себе первый фокус окна.
+          <View
+            testID="dialog-scrim"
+            aria-hidden
+            onStartShouldSetResponder={() => true}
+            onResponderRelease={dismiss}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
         <View
           testID="dialog-window"
           style={[

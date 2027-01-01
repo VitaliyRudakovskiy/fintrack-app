@@ -18,6 +18,8 @@ type PeriodValue = Period & {
   setMonth: (year: number, month: number) => void;
   /** false: даты в обратном порядке или не даты, период прежний. */
   setRange: (from: ISODate, to: ISODate) => boolean;
+  /** Открывает месяц этого дня, если его нет в периоде. Не дату пропускает. */
+  showDate: (date: string) => void;
 };
 
 const PeriodContext = createContext<PeriodValue | null>(null);
@@ -49,17 +51,23 @@ export function PeriodProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<PeriodValue>(() => {
-    const month = monthOf(today);
-    const period = chosen ?? monthRange(month.year, month.month);
+    const current = monthOf(today);
+    const period = chosen ?? monthRange(current.year, current.month);
+    const setMonth: PeriodValue['setMonth'] = (year, number) => {
+      const now = currentDate();
+      const current = monthOf(now);
+      const isCurrent = year === current.year && number === current.month;
+      setToday(now);
+      setChosen(isCurrent ? null : monthRange(year, number));
+    };
     return {
       ...period,
       label: periodLabel(period, today),
-      setMonth: (year, number) => {
-        const now = currentDate();
-        const current = monthOf(now);
-        const isCurrent = year === current.year && number === current.month;
-        setToday(now);
-        setChosen(isCurrent ? null : monthRange(year, number));
+      setMonth,
+      showDate: (date) => {
+        if (!isDate(date) || (date >= period.from && date <= period.to)) return;
+        const { year, month } = monthOf(date);
+        setMonth(year, month);
       },
       setRange: (from, to) => {
         if (!isDate(from) || !isDate(to) || from > to) return false;
