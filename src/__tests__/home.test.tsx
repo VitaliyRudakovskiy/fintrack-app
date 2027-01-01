@@ -26,6 +26,9 @@ jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }
 jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
 jest.mock('@/api/savings', () => ({ getSavings: jest.fn() }));
 jest.mock('@/api/goals', () => ({ getGoals: jest.fn() }));
+jest.mock('@/api/transactions', () => ({ getTransactions: async () => [] }));
+jest.mock('@/api/categories', () => ({ getCategories: async () => [] }));
+jest.mock('@/api/profiles', () => ({ getProfiles: async () => [] }));
 
 const ME = {
   id: 1,

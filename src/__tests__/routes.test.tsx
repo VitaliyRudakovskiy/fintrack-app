@@ -57,8 +57,8 @@ const context = requireContextWithOverrides('src/app', {
 });
 
 /** Заголовки «Главной» и «Накоплений». */
-const HOME = 'Мой баланс, BYN';
-const SAVINGS = 'Общая копилка, BYN';
+const HOME = ['Мой баланс, BYN', 'Последние операции'];
+const SAVINGS = ['Общая копилка, BYN'];
 const MENU = ['Главная', 'Операции', 'Накопления', 'Отчёт'];
 const SLIDE_UP = 'slide_from_bottom';
 const SLIDE_SIDE = 'slide_from_right';
@@ -107,12 +107,12 @@ const nested = () =>
 
 test.each([
   ['/', 'Главная', HOME],
-  ['/operations', 'Операции', 'Операции'],
+  ['/operations', 'Операции', ['Операции']],
   ['/savings', 'Накопления', SAVINGS],
-  ['/report', 'Отчёт', 'Отчёт'],
+  ['/report', 'Отчёт', ['Отчёт']],
 ])('раздел %s: пункт меню «%s» и заголовок «%s»', async (path, tab, heading) => {
   await open(path);
-  expect(title()).toEqual([heading]);
+  expect(title()).toEqual(heading);
   expect(activeTab()).toEqual([tab]);
 });
 
@@ -143,12 +143,12 @@ test.each([
   expect(router.canGoBack()).toBe(true);
 
   await press(find('button', animation === SLIDE_UP ? 'Закрыть' : 'Назад'));
-  expect(title()).toEqual([HOME]);
+  expect(title()).toEqual(HOME);
 });
 
 test.each(['/abc', '/goals/1/abc'])('неизвестный %s ведёт на «Главную»', async (path) => {
   await open(path);
-  expect(title()).toEqual([HOME]);
+  expect(title()).toEqual(HOME);
   expect(activeTab()).toEqual(['Главная']);
 });
 
@@ -160,7 +160,7 @@ test('«Назад» идёт по разделам в порядке посещ
   await goBack();
   expect(title()).toEqual(['Операции']);
   await goBack();
-  expect(title()).toEqual([HOME]);
+  expect(title()).toEqual(HOME);
 });
 
 test('нажатие на открытую вкладку не меняет историю', async () => {
@@ -171,7 +171,7 @@ test('нажатие на открытую вкладку не меняет ис
   expect(onReportPress).toHaveBeenCalledTimes(1);
   expect(onState).not.toHaveBeenCalled();
   await goBack();
-  expect(title()).toEqual([HOME]);
+  expect(title()).toEqual(HOME);
 });
 
 test('раздел может отменить переход по нажатию на вкладку', async () => {
@@ -198,7 +198,7 @@ test('«+» открывает запись поверх раздела, дво�
   expect(nested()).toHaveLength(1);
 
   await press(find('button', 'Закрыть'));
-  expect(title()).toEqual([SAVINGS]);
+  expect(title()).toEqual(SAVINGS);
   expect(activeTab()).toEqual(['Накопления']);
 });
 
@@ -249,6 +249,6 @@ describe('вход', () => {
 
   test('с сеансом вход недоступен', async () => {
     await open('/login');
-    expect(title()).toEqual([HOME]);
+    expect(title()).toEqual(HOME);
   });
 });

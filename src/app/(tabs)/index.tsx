@@ -2,12 +2,25 @@ import { queryKeys } from '@/api/keys';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useSlowFirstLoad } from '@/api/slowRequests';
 import { GoalsLayer, PersonalLayer, SavingsLayer } from '@/components/home/BalanceLayers';
+import { RECENT, RecentOperations } from '@/components/home/RecentOperations';
 import { TabScreen } from '@/components/navigation/TabScreen';
 import { WakingNotice } from '@/components/status/WakingNotice';
-import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
+import { LayerStack } from '@/components/ui/MoneyLayer';
 
-const KEYS = [queryKeys.me, queryKeys.savings, queryKeys.goals.all];
-const MAIN_KEYS = [queryKeys.me, queryKeys.savings, queryKeys.goals.list];
+const KEYS = [
+  queryKeys.me,
+  queryKeys.savings,
+  queryKeys.goals.all,
+  queryKeys.transactions.all,
+  queryKeys.categories,
+  queryKeys.profiles,
+];
+const MAIN_KEYS = [
+  queryKeys.me,
+  queryKeys.savings,
+  queryKeys.goals.list,
+  queryKeys.transactions.list(RECENT),
+];
 
 export default function HomeScreen() {
   useRefreshOnFocus(KEYS);
@@ -26,7 +39,7 @@ export default function HomeScreen() {
         <PersonalLayer />
         <SavingsLayer />
         <GoalsLayer />
-        <MoneyLayer tone="surface" />
+        <RecentOperations />
       </LayerStack>
     </TabScreen>
   );
