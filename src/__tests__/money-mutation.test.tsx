@@ -476,9 +476,10 @@ describe('AC8. профили', () => {
     const view = await show('savingsDeposit', 1);
     const foreign = { ...deposit, key: uuid(9), profileId: 2 };
     put(foreign);
-    expect((await run(() => view.now.retry())).status).toBe('idle');
-    expect(view.now.status).toBe('idle');
+    await run(() => view.now.retry());
+    expect(view.now).toMatchObject({ status: 'noResponse', error: { reason: 'gone' } });
     expect(stored()).toEqual(foreign);
+    await view.unmount();
 
     put(deposit);
     const again = await show('savingsDeposit', 1);
@@ -860,14 +861,78 @@ describe('AC12. операцию не удалось сохранить', () => 
     expect(fetchMock).not.toHaveBeenCalled();
     expect((await run(() => view.now.retry())).status).toBe('done');
   });
+});
 
-  test('повтор, когда записи уже нет: idle', async () => {
+describe('запись завершила другая вкладка', () => {
+  const gone = { status: 'noResponse', operation: deposit, error: { reason: 'gone' } };
+
+  async function stuck() {
     put(deposit);
+    return show('savingsDeposit');
+  }
+
+  test('повтор и новая отправка ничего не посылают, данные обновлены', async () => {
+    const view = await stuck();
+    entries.clear();
+    expect(await run(() => view.now.retry())).toMatchObject(gone);
+    expect(view.now.error).toBeInstanceOf(NotSentError);
+    expect(invalidate.mock.calls).toEqual([['savingsDeposit']]);
+
+    expectNotSent(await run(() => view.now.submit(DEPOSIT)), 'pending');
+    expect(await run(() => view.now.retry())).toMatchObject(gone);
+    expect(view.now).toMatchObject(gone);
+    expect(view.seen.map(({ status }) => status).slice(1)).not.toContain('idle');
+    expect(entries.size).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('discard освобождает место, следующая операция идёт со своим ключом', async () => {
+    const view = await stuck();
+    entries.clear();
+    await run(() => view.now.retry());
+    expect(await run(() => view.now.discard())).toBe(true);
+    expect(view.now).toMatchObject({ status: 'idle', operation: null });
+    await run(() => view.now.submit(DEPOSIT));
+    expect(sent(0).key).toBe(uuid(1));
+  });
+
+  test('на её месте другая операция: она показана, но этим нажатием не отправлена', async () => {
+    const view = await stuck();
+    const other = { ...deposit, key: uuid(9), body: { amount_cents: 1 } };
+    put(other);
+    await run(() => view.now.retry());
+    expect(view.now).toMatchObject({ status: 'noResponse', operation: other, error: null });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await run(() => view.now.retry());
+    expect(sent(0).key).toBe(other.key);
+  });
+
+  test('место заняла операция другого вида: прежняя не отпирается', async () => {
+    const view = await stuck();
+    put({ ...deposit, kind: 'openingBalance', body: OPENING.body });
+    await run(() => view.now.retry());
+    expect(view.now).toMatchObject(gone);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('запись устарела и исчезла: повтор не отпирает', async () => {
+    put({ ...deposit, createdAt: NOW - MAX_AGE - 1 });
     const view = await show('savingsDeposit');
     entries.clear();
     await run(() => view.now.retry());
-    expect(view.now).toMatchObject({ status: 'idle', operation: null });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(view.now).toMatchObject({ status: 'expired', error: { reason: 'gone' } });
+  });
+
+  test('экран закрыт и открыт: прежние данные не отпираются, в третий раз форма чистая', async () => {
+    await (await stuck()).unmount();
+    entries.clear();
+    const again = await show('savingsDeposit');
+    expect(again.seen.every((state) => state.status === 'noResponse')).toBe(true);
+    expect(again.now).toMatchObject(gone);
+    expect(invalidate.mock.calls).toEqual([['savingsDeposit']]);
+    await again.unmount();
+    const clean = await show('savingsDeposit');
+    expect(clean.seen.every((state) => state.status === 'idle')).toBe(true);
   });
 });
 
@@ -999,20 +1064,25 @@ describe('открытие и закрытие экрана', () => {
     expect(other.now.status).toBe('done');
   });
 
-  test.each<[string, () => void]>([
-    ['пусто', () => entries.clear()],
-    ['повреждена', () => entries.set(KEY, '{')],
-    ['чужая', () => put({ ...deposit, profileId: 2 })],
-    ['другого вида', () => put({ ...deposit, kind: 'openingBalance' })],
-    ['недоступна', () => secureStore.getItemAsync.mockRejectedValue(new Error(SECRET))],
-  ])('восстановление, запись %s: idle', async (name, prepare) => {
+  test.each<[string, () => void, string | null]>([
+    ['пусто', () => entries.clear(), 'gone'],
+    ['повреждена', () => entries.set(KEY, '{'), 'gone'],
+    ['чужая', () => put({ ...deposit, profileId: 2 }), 'gone'],
+    ['другого вида', () => put({ ...deposit, kind: 'openingBalance' }), 'gone'],
+    ['недоступна', () => secureStore.getItemAsync.mockRejectedValue(new Error(SECRET)), null],
+  ])('открыт второй экземпляр, запись %s: первый не отпирается', async (name, prepare, reason) => {
     put(deposit);
     const first = await show('savingsDeposit');
     expect(first.now.status).toBe('noResponse');
     prepare();
     const record = entries.get(KEY);
     const view = await show('savingsDeposit');
-    expect(view.now).toMatchObject({ status: 'idle', operation: null });
+    expect(first.now).toMatchObject({
+      status: 'noResponse',
+      operation: deposit,
+      error: reason && { reason },
+    });
+    expect(view.now.status).toBe('noResponse');
     expect(entries.get(KEY)).toBe(name === 'повреждена' ? undefined : record);
     expect(fetchMock).not.toHaveBeenCalled();
   });

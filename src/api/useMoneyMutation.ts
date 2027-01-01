@@ -23,7 +23,9 @@ import { sendMoneyOperation } from './money';
  */
 export type MoneyStatus = 'idle' | 'sending' | 'noResponse' | 'failed' | 'done' | 'expired';
 
-export type NotSentReason = 'noProfile' | 'busy' | 'pending' | 'storage' | 'key' | 'invalid';
+/** gone: записи уже нет, операцию мог завершить повтор в другой вкладке. */
+export type NotSentReason =
+  'noProfile' | 'busy' | 'pending' | 'storage' | 'key' | 'invalid' | 'gone';
 
 export type MoneyState = {
   status: MoneyStatus;
@@ -88,8 +90,8 @@ function getSlot(kind: MoneyKind, profileId: number | null): Slot {
       slot.listeners.add(listener);
       return () => {
         slot.listeners.delete(listener);
-        // Иначе открытая заново форма на первом кадре увидит прошлый done.
-        if (slot.listeners.size === 0 && isFinal(slot.state)) slot.state = IDLE;
+        // Иначе открытая заново форма на первом кадре увидит прошлый исход.
+        if (slot.listeners.size === 0 && isSettled(slot.state)) slot.state = IDLE;
       };
     },
   };
@@ -105,8 +107,22 @@ function isUnfinished({ status }: MoneyState): boolean {
   return status === 'noResponse' || status === 'expired';
 }
 
+function isGone({ error }: MoneyState): boolean {
+  return error instanceof NotSentError && error.reason === 'gone';
+}
+
+/** После закрытия экрана помнить нечего: записи в хранилище нет. */
+function isSettled(state: MoneyState): boolean {
+  return isFinal(state) || isGone(state);
+}
+
+/** Форму с прежней суммой отпирать нельзя: новая отправка ушла бы с новым ключом. */
+function gone(state: MoneyState): MoneyState {
+  return isGone(state) ? state : { ...state, error: new NotSentError('gone') };
+}
+
 function publish(slot: Slot, state: MoneyState): void {
-  const next = slot.listeners.size === 0 && isFinal(state) ? IDLE : state;
+  const next = slot.listeners.size === 0 && isSettled(state) ? IDLE : state;
   if (slot.state === next) return;
   slot.state = next;
   for (const listener of [...slot.listeners]) listener();
@@ -142,7 +158,15 @@ function stateFromRead(slot: Slot, read: PendingRead): MoneyState {
 async function restore(slot: Slot): Promise<void> {
   const read = await readStored();
   slot.restoring = null;
-  if (slot.state.status !== 'sending') publish(slot, stateFromRead(slot, read));
+  const before = slot.state;
+  if (before.status === 'sending') return;
+  const found = stateFromRead(slot, read);
+  if (found.operation || !isUnfinished(before)) {
+    publish(slot, found);
+  } else if (read.status !== 'unavailable' && !isGone(before)) {
+    publish(slot, gone(before));
+    void refreshData(slot.kind);
+  }
 }
 
 function restoreWaiting(): void {
@@ -302,8 +326,11 @@ async function retryIn(slot: Slot, isCurrentProfile: () => boolean): Promise<Mon
       return { state: { ...before, error: new NotSentError('storage') } };
     }
     const found = stateFromRead(slot, read);
+    if (!found.operation) return { state: gone(before), refresh: true };
+    // Человек повторял другую операцию: эту он должен сначала увидеть.
+    if (found.operation.key !== before.operation?.key) return { state: found };
     // Из expired не отправляем, даже если часы перевели и запись снова кажется свежей.
-    if (before.status === 'expired' || found.status !== 'noResponse' || !found.operation) {
+    if (before.status === 'expired' || found.status !== 'noResponse') {
       return { state: found };
     }
     return send(slot, found.operation, isCurrentProfile);
