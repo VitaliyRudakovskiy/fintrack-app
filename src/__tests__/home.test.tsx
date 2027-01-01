@@ -102,6 +102,7 @@ test('отрицательный баланс со знаком', async () => {
   loadMe.mockResolvedValue({ ...ME, balance_cents: -12040 });
   const { container } = await renderScreen(<HomeScreen />);
   expect(sees(container, '−120,40')).toBe(true);
+  expect(sees(container, 'Вы в минусе. Зарплата через 6 дней')).toBe(true);
 });
 
 test('дней зарплаты нет: строки под суммой нет', async () => {

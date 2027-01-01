@@ -10,12 +10,13 @@ type SalaryLineInput = {
 };
 
 /** Подпись под балансом; null: сказать нечего. */
-export function salaryLine({ salaryDates, today }: SalaryLineInput): string | null {
+export function salaryLine({ salaryDates, today, balanceCents }: SalaryLineInput): string | null {
   const salary = nextSalary(salaryDates, today);
-  if (!salary) return null;
+  const minus = balanceCents < 0;
+  if (!salary) return minus ? 'Вы в минусе.' : null;
 
   const { days, date } = salary;
-  if (days === 0) return 'Зарплата сегодня';
-  const when = days === 1 ? 'завтра' : `через ${withWord(days, DAYS)}`;
-  return `Зарплата ${when}, ${formatDayMonth(date)}`;
+  const when = days === 0 ? 'сегодня' : days === 1 ? 'завтра' : `через ${withWord(days, DAYS)}`;
+  if (minus) return `Вы в минусе. Зарплата ${when}`;
+  return days === 0 ? `Зарплата ${when}` : `Зарплата ${when}, ${formatDayMonth(date)}`;
 }
