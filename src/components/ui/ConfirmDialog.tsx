@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -59,7 +59,8 @@ function Dialog({
 
   // На кнопке подтверждения удержанный Enter сразу нажал бы её,
   // а сам браузер первой выбирает область прокрутки.
-  useFirstFocus(heading);
+  const [shown, setShown] = useState(false);
+  useFirstFocus(heading, shown);
 
   // Второе нажатие может прийти раньше, чем родитель перерисует loading.
   const running = useRef<object | null>(null);
@@ -89,7 +90,13 @@ function Dialog({
   };
 
   return (
-    <Modal transparent animationType="none" aria-label={title} onRequestClose={cancel}>
+    <Modal
+      transparent
+      animationType="none"
+      aria-label={title}
+      onShow={() => setShown(true)}
+      onRequestClose={cancel}
+    >
       <View style={[styles.root, { backgroundColor: colors.scrim }]}>
         <View
           testID="dialog-window"

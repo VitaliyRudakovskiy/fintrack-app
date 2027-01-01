@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text, useColorScheme } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
@@ -121,6 +121,26 @@ describe('LayerStack', () => {
     );
     expect(place(container, 'personal')).toEqual([0, 0, 28, 0, 0]);
     expect(place(container, 'goal')).toEqual([28, -28, 0, 0, 0]);
+  });
+
+  test('появление слоя не сбрасывает состояние соседей', async () => {
+    let created = 0;
+    function Stateful() {
+      const [id] = useState(() => (created += 1));
+      return layer(id % 2 ? 'goal' : 'surface');
+    }
+    const stack = (withSavings: boolean) => (
+      <LayerStack>
+        {layer('personal')}
+        {withSavings && layer('savings')}
+        <Stateful />
+      </LayerStack>
+    );
+    const { container, rerender } = await renderUI(stack(false));
+    await rerender(stack(true));
+    expect(byText(container, 'savings')).toHaveLength(1);
+    await rerender(stack(false));
+    expect(created).toBe(1);
   });
 
   test('скругление краёв и растягивание последнего', async () => {

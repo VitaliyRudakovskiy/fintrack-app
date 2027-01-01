@@ -11,6 +11,7 @@ import { widthBeforePaint } from '@/components/ui/layoutWidth';
 import { NumericKeypad } from '@/components/ui/NumericKeypad';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { SnackbarProvider, useSnackbar } from '@/components/ui/Snackbar';
+import { TabBar } from '@/components/ui/TabBar';
 import { TextField } from '@/components/ui/TextField';
 import { useDragScroll } from '@/components/ui/useDragScroll';
 import { useKeypadKeyboard } from '@/components/ui/useKeypadKeyboard';
@@ -74,6 +75,16 @@ describe('NumericKeypad', () => {
       touchAction: 'manipulation',
       userSelect: 'none',
     });
+  });
+});
+
+test('TabBar: двойное касание не увеличивает страницу, долгое не выделяет подпись', async () => {
+  const { container } = await renderUI(
+    <TabBar active="home" onSelect={() => {}} onAdd={() => {}} />,
+  );
+  expect(flatStyle(container.children[0] as TestInstance)).toMatchObject({
+    touchAction: 'manipulation',
+    userSelect: 'none',
   });
 });
 
@@ -194,6 +205,13 @@ test('ConfirmDialog: прокрутка не достаётся странице
   );
   expect(scrollStyle(container)).toMatchObject({ overscrollBehavior: 'contain' });
   expect(target).toMatchObject({ props: { testID: 'dialog-title' } });
+
+  // Поверх панели фокус держит она, пока окно не станет активным.
+  const shown = () => jest.mocked(useFirstFocus).mock.lastCall?.[1];
+  expect(shown()).toBe(false);
+  const [modal] = container.queryAll((node) => 'onRequestClose' in node.props);
+  await act(async () => modal.props.onShow());
+  expect(shown()).toBe(true);
 });
 
 describe('Snackbar', () => {

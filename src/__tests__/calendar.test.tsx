@@ -103,16 +103,22 @@ test.each<[name: string, props: Props, back: boolean, forward: boolean]>([
   expect([isDisabled(previous(container)), isDisabled(next(container))]).toEqual([back, forward]);
 });
 
-test('стрелка, дошедшая до границы, не листает дальше и остаётся в фокусе', async () => {
-  const { container } = await renderUI(calendar({ maxDate: '2027-01-31' }));
-  await press(next(container));
-  expect(byText(container, 'Январь 2027')).toHaveLength(1);
-  expect(isDisabled(next(container))).toBe(true);
-  // Настоящий disabled в вебе снял бы фокус.
-  expect(next(container).props.onStartShouldSetResponder()).toBe(true);
-  await press(next(container));
-  expect(byText(container, 'Январь 2027')).toHaveLength(1);
-});
+test.each([
+  ['вперёд', { maxDate: '2027-01-31' }, next, 'Январь 2027'],
+  ['назад', { minDate: '2026-11-01' }, previous, 'Ноябрь 2026'],
+] as const)(
+  'стрелка %s, дошедшая до границы, не листает дальше и остаётся в фокусе',
+  async (_name, limit, arrow, last) => {
+    const { container } = await renderUI(calendar(limit));
+    await press(arrow(container));
+    expect(byText(container, last)).toHaveLength(1);
+    expect(isDisabled(arrow(container))).toBe(true);
+    // Настоящий disabled в вебе снял бы фокус.
+    expect(arrow(container).props.onStartShouldSetResponder()).toBe(true);
+    await press(arrow(container));
+    expect(byText(container, last)).toHaveLength(1);
+  },
+);
 
 test('новое значение открывает свой месяц, прежнее не сбивает листание', async () => {
   const { container, rerender } = await renderUI(calendar());

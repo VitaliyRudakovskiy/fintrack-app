@@ -202,7 +202,9 @@ describe('действие', () => {
     await pressTwice(container);
     await press(action(container));
     expect(onAction).toHaveBeenCalledTimes(1);
-    expect(action(container).props.accessibilityState).toMatchObject({ busy: true });
+    expect(action(container).props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    // Настоящий disabled в вебе снял бы фокус.
+    expect(action(container).props.onStartShouldSetResponder()).toBe(true);
     expect(byText(container, 'Отменить')).toHaveLength(1);
 
     await wait(60000);
@@ -221,7 +223,7 @@ describe('действие', () => {
     await press(action(container));
     await wait(10000);
     await work.reject();
-    expect(action(container).props.accessibilityState).toMatchObject({ busy: false });
+    expect(action(container).props.accessibilityState).toMatchObject({ busy: false, disabled: false });
     await wait(5999);
     expect(staying(container)).toBe(true);
     await press(action(container));

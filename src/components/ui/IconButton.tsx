@@ -34,7 +34,8 @@ export function IconButton({
       onPress={blocked ? undefined : onPress}
       style={({ pressed }) => [
         styles.button,
-        pressed && !blocked && styles.pressed,
+        pressed && styles.pressed,
+        // После нажатой: неактивная от нажатия не меняется.
         (disabled || blocked) && styles.disabled,
       ]}
     >

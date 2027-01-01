@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
+import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { spacing } from '@/theme/layout';
@@ -57,6 +58,7 @@ const CASES: readonly Case[] = [
 ];
 
 function ConfirmDialogDemo() {
+  const [sheet, setSheet] = useState(false);
   const [open, setOpen] = useState<Case | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +93,15 @@ function ConfirmDialogDemo() {
           onPress={() => show(item)}
         />
       ))}
+      <Button title="Поверх панели" size="small" variant="soft" onPress={() => setSheet(true)} />
       <AppText variant="body">{`Выполнено раз: ${calls}`}</AppText>
+      {/* Фокус: заголовок окна, после закрытия кнопка в панели. */}
+      <BottomSheet visible={sheet} onClose={() => setSheet(false)} title="Операция">
+        <View style={styles.list}>
+          <Button title="Удалить" variant="danger" fullWidth onPress={() => show(CASES[0])} />
+          <Button title="Удалить, длинный текст" fullWidth onPress={() => show(CASES[4])} />
+        </View>
+      </BottomSheet>
       <ConfirmDialog
         {...texts}
         visible={open !== null}

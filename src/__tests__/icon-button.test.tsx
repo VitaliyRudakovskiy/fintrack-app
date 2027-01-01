@@ -72,6 +72,19 @@ test('blocked: вид неактивной, но настоящего disabled �
   expect(button.props.onStartShouldSetResponder()).toBe(true);
 });
 
+test('blocked от нажатия не меняет вид', async () => {
+  jest.useFakeTimers();
+  try {
+    const { container } = await renderUI(
+      <IconButton icon="plus" accessibilityLabel="Добавить" blocked onPress={onPress} />,
+    );
+    await pressIn(byRole(container, 'button')[0]);
+    expect(flatStyle(byRole(container, 'button')[0]).opacity).toBe(0.4);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('нажатая кнопка бледнее, после отпускания вид возвращается', async () => {
   jest.useFakeTimers();
   try {

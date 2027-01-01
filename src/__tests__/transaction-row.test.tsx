@@ -61,6 +61,12 @@ test.each<[string, Partial<ComponentProps<typeof TransactionRow>>, string]>([
   expect(spoken(container)).toBe(phrase);
 });
 
+test('значок и буква автора в озвучивание не попадают', async () => {
+  const { container } = await renderUI(row({ onPress: () => {} }));
+  const [leading] = container.queryAll((node) => node.props['aria-hidden'] === true);
+  expect(byText(leading, 'А')).toHaveLength(1);
+});
+
 test('длинные тексты сокращаются, сумма нет', async () => {
   const { container } = await renderUI(row());
   for (const text of ['Продукты', 'Евроопт']) {
@@ -82,6 +88,9 @@ test('размеры из макета, без боковых полей', async
   const [author] = container.queryAll((node) => flatStyle(node)?.left === 29);
   expect(flatStyle(author)).toMatchObject({ position: 'absolute', top: 29 });
   expect(byText(author, 'А')).toHaveLength(1);
+  // Обводка цветом фона отделяет круг от плитки.
+  const [ring] = author.queryAll((node) => flatStyle(node)?.top === -2);
+  expect(flatStyle(ring)).toMatchObject({ left: -2, backgroundColor: '#FFFFFF' });
 });
 
 test('значок: цвет категории по теме, замена без значка и цвета', async () => {

@@ -73,7 +73,11 @@ test('если тексту рядом с действием тесно, дей�
   expect(flatStyle(byRole(container, 'alert')[0]).flexWrap).toBe('wrap');
   const [message] = byText(container, TEXT);
   expect(message.parent && flatStyle(message.parent)).toMatchObject({ flexBasis: 110, minWidth: 0 });
-  expect(flatStyle(byRole(container, 'button')[0]).maxWidth).toBe('100%');
+  // Под текстом действие остаётся у правого края.
+  expect(flatStyle(byRole(container, 'button')[0])).toMatchObject({
+    maxWidth: '100%',
+    marginLeft: 'auto',
+  });
 });
 
 test('подпись без onAction кнопку не рисует', async () => {

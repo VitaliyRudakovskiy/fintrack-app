@@ -106,7 +106,11 @@ describe.each(['inline', 'layer'] as const)('%s', (variant) => {
       variant === 'inline' ? { flexShrink: 1, minWidth: 32 } : { flexBasis: 0, minWidth: 48 },
     );
     const group = byText(container, '1\u00A0241,80')[0].parent!.parent!;
-    expect(flatStyle(group)).toMatchObject({ flexShrink: 0, flexWrap: 'wrap' });
+    expect(flatStyle(group)).toMatchObject({
+      flexShrink: 0,
+      flexWrap: 'wrap',
+      maxWidth: variant === 'inline' ? '85%' : '100%',
+    });
   });
 });
 
