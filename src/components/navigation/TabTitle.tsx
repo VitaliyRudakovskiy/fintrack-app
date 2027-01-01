@@ -3,6 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { spacing } from '@/theme/layout';
 
+const HEIGHT = 52;
+
 /** Название раздела вверху экрана с меню. */
 export function TabTitle({ children }: { children: string }) {
   return (
@@ -16,6 +18,8 @@ export function TabTitle({ children }: { children: string }) {
 
 const styles = StyleSheet.create({
   title: {
-    padding: spacing['space-20'],
+    justifyContent: 'center',
+    minHeight: HEIGHT,
+    paddingHorizontal: spacing['space-20'],
   },
 });

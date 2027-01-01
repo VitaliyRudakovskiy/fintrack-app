@@ -8,6 +8,8 @@ export const queryKeys = {
   transactions: {
     all: ['transactions'],
     list: (filters: TransactionFilters) => ['transactions', 'list', filters] as const,
+    /** Отдельно от list: у бесконечного запроса другой вид данных. */
+    pages: (filters: TransactionFilters) => ['transactions', 'pages', filters] as const,
   },
   summary: {
     all: ['summary'],
