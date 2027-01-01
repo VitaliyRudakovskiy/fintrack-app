@@ -1,6 +1,7 @@
 import { act } from 'react';
 import type { TestInstance } from 'test-renderer';
 
+import { getCategories } from '@/api/categories';
 import { STALE_TIME_MS } from '@/api/queryClient';
 import { getSummary, type Summary } from '@/api/reports';
 import { SLOW_AFTER_MS, trackRequest } from '@/api/slowRequests';
@@ -19,11 +20,18 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
 jest.mock('@/lib/period', () => ({ usePeriod: () => mockPeriod }));
+jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 jest.mock('@/api/reports', () => ({ getSummary: jest.fn() }));
 
 const load = jest.mocked(getSummary);
+const loadCategories = jest.mocked(getCategories);
 const summary = (income_cents: number, expense_cents: number) =>
-  ({ income_cents, expense_cents, balance_cents: income_cents - expense_cents }) as Summary;
+  ({
+    income_cents,
+    expense_cents,
+    balance_cents: income_cents - expense_cents,
+    by_category: [] as Summary['by_category'],
+  }) as Summary;
 
 const ERROR = 'Не удалось загрузить';
 const TOTAL = '2\u00A0868,85';
@@ -32,6 +40,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockPeriod = { from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' };
   load.mockReset().mockResolvedValue(summary(475000, 188115));
+  loadCategories.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -103,7 +112,7 @@ test('загрузка, в том числе при смене периода: �
   mockPeriod = { from: '2026-11-01', to: '2026-11-30', label: 'Ноябрь' };
   await rerender(<ReportScreen />);
   expect(sees(container, TOTAL)).toBe(false);
-  expect(byRole(container, 'progressbar')).toHaveLength(3);
+  expect(byRole(container, 'progressbar')).toHaveLength(4);
   await act(async () => slow.resolve(summary(100, 0)));
   await wait(0);
   expect(byRole(container, 'progressbar')).toHaveLength(0);
@@ -123,9 +132,23 @@ test('ошибка без данных, затем при обновлении: 
   expect(sees(container, ERROR) && sees(container, TOTAL)).toBe(true);
 });
 
+test('вид категорий сохраняется при смене периода и после ошибки', async () => {
+  const { container, rerender } = await show();
+  await press(byRole(container, 'tab')[1]);
+  expect(sees(container, 'За этот период доходов нет')).toBe(true);
+  load.mockRejectedValueOnce(new Error('нет сети'));
+  mockPeriod = { from: '2026-11-01', to: '2026-11-30', label: 'Ноябрь' };
+  await rerender(<ReportScreen />);
+  await wait(0);
+  expect(byRole(container, 'tab')).toHaveLength(0);
+  await retry(container);
+  await wait(0);
+  expect(sees(container, 'За этот период доходов нет')).toBe(true);
+});
+
 test('возврат на экран перечитывает только устаревшее', async () => {
   await renderScreen(<ReportScreen />);
-  const loads = [load];
+  const loads = [load, loadCategories];
   await wait(STALE_TIME_MS - 1000);
   await returnToScreen();
   for (const request of loads) expect(request).toHaveBeenCalledTimes(1);

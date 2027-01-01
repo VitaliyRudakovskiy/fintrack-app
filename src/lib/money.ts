@@ -13,6 +13,7 @@ export type WordForms = readonly [one: string, few: string, many: string];
 
 const RUBLES: WordForms = ['рубль', 'рубля', 'рублей'];
 const KOPECKS: WordForms = ['копейка', 'копейки', 'копеек'];
+const PERCENTS: WordForms = ['процент', 'процента', 'процентов'];
 
 function split(cents: number) {
   const abs = Math.abs(cents);
@@ -70,6 +71,13 @@ export function withWord(count: number, [one, few, many]: WordForms): string {
   if (last === 1) return `${count} ${one}`;
   if (last >= 2 && last <= 4) return `${count} ${few}`;
   return `${count} ${many}`;
+}
+
+/** Подпись доли словами: «33%» или «<1%». */
+export function spokenPercent(label: string): string {
+  return label.startsWith('<')
+    ? 'меньше 1 процента'
+    : withWord(Number.parseInt(label, 10), PERCENTS);
 }
 
 /** Сумма словами для экранного диктора. */

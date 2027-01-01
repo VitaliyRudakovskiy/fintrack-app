@@ -3,6 +3,7 @@ import {
   formatMoney,
   parseMoney,
   spokenMoney,
+  spokenPercent,
   toAmountText,
   type MoneyKey,
 } from '@/lib/money';
@@ -17,6 +18,19 @@ test.each([
   expect(toAmountText(cents)).toBe(text);
   expect(parseMoney(text)).toBe(cents);
   expect(applyKey(text, 'backspace')).toBe(text.slice(0, -1));
+});
+
+test.each([
+  ['1%', '1 процент'],
+  ['2%', '2 процента'],
+  ['5%', '5 процентов'],
+  ['11%', '11 процентов'],
+  ['21%', '21 процент'],
+  ['33%', '33 процента'],
+  ['100%', '100 процентов'],
+  ['<1%', 'меньше 1 процента'],
+])('spokenPercent(%s): %s', (label, text) => {
+  expect(spokenPercent(label)).toBe(text);
 });
 
 describe('formatMoney', () => {
