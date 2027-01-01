@@ -7,6 +7,7 @@ import { getGoal, type Goal } from '@/api/goals';
 import { queryKeys } from '@/api/keys';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useRetry } from '@/api/useRetry';
+import { QuickDeposit } from '@/components/goal/QuickDeposit';
 import { useLeaveMissingGoal } from '@/components/goal/useLeaveMissingGoal';
 import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
@@ -61,6 +62,11 @@ export default function GoalScreen() {
             </View>
           ) : null}
           <View style={styles.summary}>{data ? <Summary goal={data} /> : <SummarySkeleton />}</View>
+          {data?.status === 'active' ? (
+            <View style={styles.quick}>
+              <QuickDeposit goalId={data.id} />
+            </View>
+          ) : null}
         </MoneyLayer>
         <MoneyLayer tone="surface">
           {data?.status === 'active' ? (
@@ -115,6 +121,11 @@ const styles = StyleSheet.create({
   summary: {
     gap: spacing['space-8'],
     paddingTop: spacing['space-24'],
+    paddingBottom: spacing['space-24'],
+    paddingHorizontal: spacing['space-20'],
+  },
+  quick: {
+    paddingTop: spacing['space-8'],
     paddingBottom: spacing['space-24'],
     paddingHorizontal: spacing['space-20'],
   },

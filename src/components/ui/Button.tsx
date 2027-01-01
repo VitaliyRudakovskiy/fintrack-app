@@ -34,6 +34,8 @@ type ButtonProps = {
   blocked?: boolean;
   /** Без него ширина по содержимому. */
   fullWidth?: boolean;
+  /** Узкие боковые поля: несколько кнопок в ряд. */
+  compact?: boolean;
   accessibilityLabel?: string;
 };
 
@@ -46,6 +48,7 @@ export function Button({
   loading = false,
   blocked = false,
   fullWidth = false,
+  compact = false,
   accessibilityLabel = title,
 }: ButtonProps) {
   const { colors } = useTheme();
@@ -64,6 +67,7 @@ export function Button({
         styles.button,
         size === 'large' ? styles.large : styles.small,
         fullWidth ? styles.fullWidth : styles.byContent,
+        compact && styles.compact,
         { backgroundColor: colors[background] },
         pressed && !idle && styles.pressed,
       ]}
@@ -107,6 +111,9 @@ const styles = StyleSheet.create({
   },
   byContent: {
     alignSelf: 'flex-start',
+  },
+  compact: {
+    paddingHorizontal: spacing['space-4'],
   },
   pressed: {
     opacity: opacity.pressed,
