@@ -349,6 +349,95 @@ describe('signOut', () => {
   });
 });
 
+describe('сервер отозвал сеанс', () => {
+  const unauthorized = async () =>
+    new Response(JSON.stringify({ error: { code: 'unauthorized', message: '' } }), { status: 401 });
+  const ask = (times = 1) =>
+    act(async () => {
+      await Promise.allSettled(Array.from({ length: times }, () => request('GET', '/goals')));
+    });
+
+  async function open() {
+    stored = 'token-1';
+    await start();
+    client.setQueryData(queryKeys.goals.list, ['цель']);
+    fetchMock.mockClear();
+  }
+
+  test('401: данных и токена нет, сеанс помечен истёкшим, выход на сервер не отправлен', async () => {
+    await open();
+    expect(seen().session.expired).toBe(false);
+    fetchMock.mockImplementation(unauthorized);
+    await ask();
+    await settle();
+    expect(seen().session).toMatchObject({ status: 'signedOut', expired: true });
+    expect(
+      client
+        .getQueryCache()
+        .getAll()
+        .filter(({ state }) => state.data),
+    ).toHaveLength(0);
+    expect(stored).toBeNull();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['http://api.test/api/v1/goals']);
+  });
+
+  test('несколько 401 сразу: сеанс завершён один раз', async () => {
+    await open();
+    fetchMock.mockImplementation(unauthorized);
+    onRender.mockClear();
+    await ask(3);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await settle();
+    expect(remove).toHaveBeenCalledTimes(1);
+    const statuses = onRender.mock.calls.map(([{ session }]) => session.status);
+    expect(statuses.lastIndexOf('signedIn')).toBeLessThan(statuses.indexOf('signedOut'));
+  });
+
+  test('поздний 401 от прежнего токена новый сеанс не трогает', async () => {
+    await open();
+    const late = deferred<Response>();
+    fetchMock.mockReturnValueOnce(late.promise);
+    const old = request('GET', '/goals').catch(() => {});
+    await signOut();
+    await signIn('token-2', MAKSIM);
+    late.resolve(await unauthorized());
+    await act(async () => old);
+    expect(seen().session).toMatchObject({ status: 'signedIn', expired: false });
+    expect(stored).toBe('token-2');
+  });
+
+  test.each([
+    ['ошибка сервера', async () => new Response('{}', { status: 500 })],
+    ['нет сети', async () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])('%s сеанс не завершает', async (_name, reply) => {
+    await open();
+    fetchMock.mockImplementation(reply);
+    await ask();
+    expect(seen().session).toMatchObject({ status: 'signedIn', expired: false });
+    expect(stored).toBe('token-1');
+  });
+
+  test.each([
+    ['вход', () => signIn('token-2', ANNA)],
+    ['явный выход', () => signOut()],
+  ])('%s сбрасывает пометку', async (_name, action) => {
+    await open();
+    fetchMock.mockImplementation(unauthorized);
+    await ask();
+    expect(seen().session.expired).toBe(true);
+    await action();
+    expect(seen().session.expired).toBe(false);
+  });
+
+  test('незавершённая денежная операция остаётся в хранилище', async () => {
+    await open();
+    fetchMock.mockImplementation(unauthorized);
+    await ask();
+    await settle();
+    expect(remove.mock.calls).toEqual([[KEY]]);
+  });
+});
+
 test('вне провайдера useSession бросает ошибку', async () => {
   await start();
   const alone = createRoot();

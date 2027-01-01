@@ -19,6 +19,9 @@ jest.mock('@/api/auth', () => ({ login: jest.fn() }));
 jest.mock('@/api/session', () => ({ useSession: jest.fn() }));
 jest.mock('@/components/auth/useRevealOnKeyboard', () => ({ useRevealOnKeyboard: jest.fn() }));
 
+const mockHide = jest.fn();
+jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ hide: mockHide }) }));
+
 const sendLogin = jest.mocked(login);
 const signIn = jest.fn();
 const RESPONSE: LoginResponse = { token: 'token-1', profile: { id: 1 } as Profile };
@@ -28,8 +31,13 @@ beforeEach(() => {
   isFocused.mockReset().mockReturnValue(false);
   sendLogin.mockResolvedValue(RESPONSE);
   signIn.mockResolvedValue(undefined);
-  jest.mocked(useSession).mockReturnValue({ status: 'signedOut', signIn, signOut: jest.fn() });
+  setSession(false);
 });
+
+const setSession = (expired: boolean) =>
+  jest
+    .mocked(useSession)
+    .mockReturnValue({ status: 'signedOut', expired, signIn, signOut: jest.fn() });
 
 const field = (container: TestInstance, label: string) =>
   container
@@ -57,6 +65,7 @@ async function open(name = 'anna', password = 'secret') {
   return container;
 }
 
+const AGAIN = 'Войдите снова';
 const WAKING = 'Сервер запускается, это займёт до минуты';
 const WRONG = 'Неверный логин или пароль';
 const LIMIT = 'Слишком много попыток. Подождите минуту';
@@ -232,6 +241,24 @@ test.each(['Логин', 'Пароль'])('ввод в поле «%s» убир�
   expect(byRole(container, 'alert')).toHaveLength(1);
   await type(container, label, 'a');
   expect(byRole(container, 'alert')).toHaveLength(0);
+});
+
+test('сеанс истёк: «Войдите снова», прежнее сообщение снизу убрано', async () => {
+  setSession(true);
+  const container = await open('', '');
+  expect(byText(container, AGAIN)).toHaveLength(1);
+  expect(mockHide).toHaveBeenCalledTimes(1);
+  await type(container, 'Логин', 'anna');
+  expect(byText(container, AGAIN)).toHaveLength(0);
+});
+
+test('сеанс истёк, пароль неверный: остаётся одна ошибка, про пароль', async () => {
+  setSession(true);
+  sendLogin.mockRejectedValueOnce(new ApiError(401, 'unauthorized'));
+  const container = await open();
+  await press(button(container));
+  expect(byRole(container, 'alert')).toHaveLength(1);
+  expect(byText(container, WRONG)).toHaveLength(1);
 });
 
 test('новая отправка убирает прежнюю ошибку сразу', async () => {

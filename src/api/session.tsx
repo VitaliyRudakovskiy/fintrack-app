@@ -1,17 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { getItem, removeItem, setItem } from '@/lib/storage';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 
 import type { Profile } from './auth';
-import { setTokenGetter } from './client';
+import { onUnauthorized, setTokenGetter } from './client';
 import { queryKeys } from './keys';
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn';
 
 type Session = {
   status: SessionStatus;
+  /** Сеанс завершил сервер, а не человек. */
+  expired: boolean;
   signIn: (token: string, profile: Profile) => Promise<void>;
   /** Завершает сеанс на этом устройстве, на сервер не обращается. Повторный вызов безопасен. */
   signOut: () => Promise<void>;
@@ -36,6 +46,7 @@ function inOrder<T>(write: () => Promise<T>): Promise<T> {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<SessionStatus>('loading');
+  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -49,29 +60,40 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const endSession = useCallback(
+    async (byServer: boolean) => {
+      token = null;
+      setStatus('signedOut');
+      setExpired(byServer);
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      await inOrder(
+        async () => (await removeItem(STORAGE_KEYS.token)) || removeItem(STORAGE_KEYS.token),
+      );
+    },
+    [queryClient],
+  );
+
+  // Второй 401 сюда не дойдёт: токена, с которым он ушёл, уже нет.
+  useEffect(() => onUnauthorized(() => void endSession(true)), [endSession]);
+
   const session = useMemo<Session>(
     () => ({
       status,
+      expired,
       signIn: async (next, profile) => {
         queryClient.clear();
         queryClient.setQueryData(queryKeys.me, profile);
         token = next;
+        setExpired(false);
         // Не сохранился: сеанс доживёт до перезапуска.
         await inOrder(() => setItem(STORAGE_KEYS.token, next));
         // За время записи могли выйти.
         if (token === next) setStatus('signedIn');
       },
-      signOut: async () => {
-        token = null;
-        setStatus('signedOut');
-        void queryClient.cancelQueries();
-        queryClient.clear();
-        await inOrder(
-          async () => (await removeItem(STORAGE_KEYS.token)) || removeItem(STORAGE_KEYS.token),
-        );
-      },
+      signOut: () => endSession(false),
     }),
-    [status, queryClient],
+    [status, expired, queryClient, endSession],
   );
 
   return <SessionContext value={session}>{children}</SessionContext>;

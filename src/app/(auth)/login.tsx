@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { login } from '@/api/auth';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { LayerStack, MoneyLayer } from '@/components/ui/MoneyLayer';
 import { Screen } from '@/components/ui/Screen';
+import { useSnackbar } from '@/components/ui/Snackbar';
 import { TextField } from '@/components/ui/TextField';
 import { loginError, type LoginError } from '@/lib/loginError';
 import { spacing } from '@/theme/layout';
@@ -23,13 +24,15 @@ const TOP = 80;
 const STRIP = 28;
 /** Крупнее название не помещается в экран 360. */
 const NAME_MAX_SCALE = 1.4;
+const EXPIRED: LoginError = { message: 'Войдите снова', icon: 'warning-circle' };
 
 export default function LoginScreen() {
-  const { signIn } = useSession();
+  const { signIn, expired } = useSession();
+  const { hide } = useSnackbar();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<LoginError | null>(null);
+  const [error, setError] = useState(expired ? EXPIRED : null);
   // Второе нажатие может прийти раньше перерисовки.
   const sending = useRef(false);
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -39,6 +42,9 @@ export default function LoginScreen() {
   useRevealOnKeyboard(visible, error);
 
   const waking = useSlowRequest() && loading;
+  // «Отменить» из прошлого сеанса уже не сработает.
+  useEffect(hide, [hide]);
+
   const filled = name.trim() !== '' && password !== '';
 
   const submit = async () => {
