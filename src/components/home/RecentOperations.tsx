@@ -1,18 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { getCategories } from '@/api/categories';
 import { queryKeys } from '@/api/keys';
 import { getProfiles } from '@/api/profiles';
-import { getTransactions } from '@/api/transactions';
+import { getTransactions, type Transaction } from '@/api/transactions';
 import { useRetry } from '@/api/useRetry';
+import { OperationRow } from '@/components/operation/OperationRow';
+import { OperationSheet } from '@/components/operation/OperationSheet';
 import { AppText } from '@/components/ui/AppText';
 import { LoadError } from '@/components/ui/LoadError';
 import { MoneyLayer } from '@/components/ui/MoneyLayer';
 import { SkeletonRows } from '@/components/ui/Skeleton';
-import { TransactionRow } from '@/components/ui/TransactionRow';
 import { useToday } from '@/lib/useToday';
 import { opacity, spacing, touchTarget } from '@/theme/layout';
 
@@ -23,6 +24,7 @@ const ROW_HEIGHT = 64;
 
 export function RecentOperations() {
   const today = useToday();
+  const [opened, setOpened] = useState<Transaction | null>(null);
   const queryClient = useQueryClient();
   const operations = useQuery({
     queryKey: queryKeys.transactions.list(RECENT),
@@ -82,23 +84,16 @@ export function RecentOperations() {
         {failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : null}
         {items && known ? (
           items.length > 0 ? (
-            items.map((operation) => {
-              const category = known.find(({ id }) => id === operation.category_id);
-              const author = profiles?.find(({ id }) => id === operation.author_id);
-              return (
-                <TransactionRow
-                  key={operation.id}
-                  categoryName={category?.name ?? 'Категория'}
-                  icon={category?.icon ?? null}
-                  color={category?.color ?? null}
-                  subtitle={recentSubtitle(operation, today)}
-                  amountCents={operation.amount_cents}
-                  type={operation.type}
-                  authorName={author?.name ?? ''}
-                  authorColor={author?.color ?? ''}
-                />
-              );
-            })
+            items.map((operation) => (
+              <OperationRow
+                key={operation.id}
+                operation={operation}
+                category={known.find(({ id }) => id === operation.category_id)}
+                author={profiles?.find(({ id }) => id === operation.author_id)}
+                subtitle={recentSubtitle(operation, today)}
+                onOpen={setOpened}
+              />
+            ))
           ) : (
             <View style={styles.empty}>
               <AppText variant="bodyText" color="ink-2" align="center">
@@ -110,6 +105,7 @@ export function RecentOperations() {
           <SkeletonRows count={RECENT.limit} rowHeight={ROW_HEIGHT} />
         )}
       </View>
+      <OperationSheet operation={opened} onClose={() => setOpened(null)} />
     </MoneyLayer>
   );
 }

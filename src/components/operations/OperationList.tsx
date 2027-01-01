@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { memo, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
 
 import { getCategories, type Category } from '@/api/categories';
@@ -9,11 +9,12 @@ import { getProfiles, type ProfileSummary } from '@/api/profiles';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import type { Transaction } from '@/api/transactions';
 import { useRetry } from '@/api/useRetry';
+import { OperationRow } from '@/components/operation/OperationRow';
+import { OperationSheet } from '@/components/operation/OperationSheet';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadError } from '@/components/ui/LoadError';
 import { RefreshScrollView } from '@/components/ui/RefreshScrollView';
 import { Skeleton, SkeletonRows } from '@/components/ui/Skeleton';
-import { TransactionRow } from '@/components/ui/TransactionRow';
 import { formatDay, type ISODate, type Period } from '@/lib/dates';
 import type { filterQuery } from '@/lib/operationFilters';
 import { groupByDay, operationSubtitle, type DaySection } from '@/lib/operations';
@@ -31,8 +32,6 @@ type DayItem = Pick<DaySection, 'date' | 'totalCents'> & { key: string; first: b
 type RowItem = { key: string; operation: Transaction };
 type Item = DayItem | RowItem;
 
-const Row = memo(TransactionRow);
-
 const byId = <T extends { id: number }>(items: readonly T[] = []): ReadonlyMap<number, T> =>
   new Map(items.map((item) => [item.id, item]));
 
@@ -48,6 +47,7 @@ function renderItem(
   today: ISODate,
   categories: ReadonlyMap<number, Category>,
   profiles: ReadonlyMap<number, ProfileSummary>,
+  onOpen: (operation: Transaction) => void,
 ) {
   if ('date' in item) {
     const { date, totalCents, first } = item;
@@ -55,19 +55,13 @@ function renderItem(
     return <DayHeader label={label} totalCents={totalCents} first={first} />;
   }
   const { operation } = item;
-  const category = categories.get(operation.category_id);
-  const author = profiles.get(operation.author_id);
   return (
-    <Row
-      // Партнёр мог добавить категорию уже после загрузки списка категорий.
-      categoryName={category?.name ?? 'Категория'}
-      icon={category?.icon ?? null}
-      color={category?.color ?? null}
+    <OperationRow
+      operation={operation}
+      category={categories.get(operation.category_id)}
+      author={profiles.get(operation.author_id)}
       subtitle={operationSubtitle(operation.note, operation.source)}
-      amountCents={operation.amount_cents}
-      type={operation.type}
-      authorName={author?.name ?? ''}
-      authorColor={author?.color ?? ''}
+      onOpen={onOpen}
     />
   );
 }
@@ -76,6 +70,7 @@ type OperationListProps = Period & { filters: ReturnType<typeof filterQuery> };
 
 export function OperationList({ from, to, filters }: OperationListProps) {
   const today = useToday();
+  const [opened, setOpened] = useState<Transaction | null>(null);
   const list = useTransactionPages({ from, to, ...filters });
   const filtered = Object.keys(filters).length > 0;
   const categories = useQuery({
@@ -116,7 +111,7 @@ export function OperationList({ from, to, filters }: OperationListProps) {
         contentContainerStyle={styles.content}
         data={ready ? rows : []}
         renderItem={({ item }: ListRenderItemInfo<Item>) =>
-          renderItem(item, today, categoryById, profileById)
+          renderItem(item, today, categoryById, profileById, setOpened)
         }
         initialNumToRender={12}
         windowSize={11}
@@ -151,6 +146,7 @@ export function OperationList({ from, to, filters }: OperationListProps) {
           )
         }
       />
+      <OperationSheet operation={opened} onClose={() => setOpened(null)} />
     </>
   );
 }

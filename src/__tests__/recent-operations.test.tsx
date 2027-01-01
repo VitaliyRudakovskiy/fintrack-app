@@ -14,8 +14,13 @@ import { deferred, renderScreen, wait } from '@/test-utils/screen';
 jest.mock('expo-router', () => ({
   router: { navigate: jest.fn() },
   useFocusEffect: (effect: () => void) => mockUseEffect(effect, [effect]),
+  useIsFocused: () => true,
 }));
 jest.mock('@/api/transactions', () => ({ getTransactions: jest.fn() }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+jest.mock('@/api/useMe', () => ({ useMe: () => ({ data: { id: 1 } }) }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 jest.mock('@/api/profiles', () => ({ getProfiles: jest.fn() }));
 
@@ -66,9 +71,9 @@ afterEach(() => {
 const show = () => renderScreen(<RecentOperations />);
 const sees = (container: TestInstance, text: string) => byText(container, text).length > 0;
 const spoken = (container: TestInstance) =>
-  container
-    .queryAll((node) => /рубл/.test(String(node.props['aria-label'])))
-    .map((node) => node.props['aria-label']);
+  byRole(container, 'button')
+    .map((node) => String(node.props.accessibilityLabel))
+    .filter((label) => /рубл/.test(label));
 const tap = (container: TestInstance, label: string) =>
   press(byRole(container, 'button').find((node) => node.props.accessibilityLabel === label)!);
 
@@ -91,6 +96,8 @@ test('пять последних в порядке сервера, с авто�
     'Кафе, Обед, сегодня, минус 18 рублей 40 копеек, автор Максим',
     'Зарплата, Вчера, плюс 18 рублей 40 копеек, автор Анна',
   ]);
+  await tap(container, 'Кафе, Обед, сегодня, минус 18 рублей 40 копеек, автор Максим');
+  expect(sees(container, 'Дата') && sees(container, 'Обед')).toBe(true);
   await tap(container, 'Все операции');
   expect(jest.mocked(router.navigate).mock.calls).toEqual([['/operations']]);
 });

@@ -37,6 +37,7 @@ jest.mock('@/components/ui/Snackbar', () => ({ useSnackbarOffset: jest.fn() }));
 jest.mock('@/lib/period', () => ({
   usePeriod: () => ({ from: '2026-12-01', to: '2026-12-31', label: 'Декабрь' }),
 }));
+jest.mock('@/api/useMe', () => ({ useMe: () => ({ data: { id: 1 } }) }));
 jest.mock('@/api/categories', () => ({ getCategories: jest.fn() }));
 jest.mock('@/api/profiles', () => ({ getProfiles: jest.fn() }));
 jest.mock('@/api/transactions', () => ({ getTransactions: jest.fn() }));
@@ -104,7 +105,7 @@ async function scrollToEnd() {
   await wait(0);
 }
 
-test('дни, итоги и подписи строк; строки не нажимаются', async () => {
+test('дни, итоги и подписи строк; нажатие открывает операцию', async () => {
   const { container } = await show();
   for (const text of [
     'Операции',
@@ -123,6 +124,10 @@ test('дни, итоги и подписи строк; строки не наж�
     'Тип',
     'Категория',
     'Кто',
+    'Подарки, Подарок маме, из копилки, минус 1 рубль, автор Анна',
+    'Подарки, Из копилки, минус 1 рубль, автор Анна',
+    'Подарки, Аванс, плюс 2100 рублей, автор Анна',
+    'Подарки, минус 1 рубль, автор Анна',
   ]);
   expect(load.mock.calls[0][0]).toEqual({
     from: '2026-12-01',
@@ -130,6 +135,9 @@ test('дни, итоги и подписи строк; строки не наж�
     offset: 0,
     limit: 100,
   });
+
+  await tap(container, 'Подарки, Аванс, плюс 2100 рублей, автор Анна');
+  expect(sees(container, '27 декабря 2026') && sees(container, 'Мой баланс')).toBe(true);
 });
 
 test('загрузка: скелеты, пока нет и операций, и категорий', async () => {
