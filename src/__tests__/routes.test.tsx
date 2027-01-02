@@ -32,6 +32,13 @@ jest.mock('@/lib/createdCategory', () => {
   const actual = jest.requireActual('@/lib/createdCategory');
   return { ...actual, clearCreatedCategory: jest.fn(actual.clearCreatedCategory) };
 });
+const mockTokenChanges = new Set<() => void>();
+jest.mock('@/lib/storageChange', () => ({
+  onStorageChange: (_key: string, listener: () => void) => {
+    mockTokenChanges.add(listener);
+    return () => mockTokenChanges.delete(listener);
+  },
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'aaaaaaaa-0000-4000-8000-000000000001' }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 
@@ -334,6 +341,17 @@ describe('вход', () => {
       expect(router.canGoBack()).toBe(false);
     },
   );
+
+  test('в другой вкладке вошли заново: открытое закрыто, дальше «Главная» нового сеанса', async () => {
+    await open('/');
+    await act(async () => router.push('/goals/closed'));
+    token = 'token-2';
+    await act(async () => mockTokenChanges.forEach((listener) => listener()));
+    await settled();
+    expect(title()).toEqual(HOME);
+    expect(nested()).toHaveLength(0);
+    expect(router.canGoBack()).toBe(false);
+  });
 
   test('выход с вложенного экрана закрывает всё, что было открыто', async () => {
     await open('/');
