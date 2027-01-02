@@ -7,6 +7,7 @@ import { getCategories } from '@/api/categories';
 import { queryKeys } from '@/api/keys';
 import { getProfiles } from '@/api/profiles';
 import { getTransactions, type Transaction } from '@/api/transactions';
+import { useMe } from '@/api/useMe';
 import { useRetry } from '@/api/useRetry';
 import { OperationRow } from '@/components/operation/OperationRow';
 import { OperationSheet } from '@/components/operation/OperationSheet';
@@ -17,6 +18,8 @@ import { SkeletonRows } from '@/components/ui/Skeleton';
 import { useToday } from '@/lib/useToday';
 import { opacity, spacing, touchTarget } from '@/theme/layout';
 
+import { FirstSteps } from './FirstSteps';
+import { stepsLeft } from './stepsLeft';
 import { recentSubtitle } from './recentSubtitle';
 
 export const RECENT = { limit: 5 } as const;
@@ -38,13 +41,29 @@ export function RecentOperations() {
     queryKey: queryKeys.profiles,
     queryFn: ({ signal }) => getProfiles(signal),
   });
+  const { data: me, isError: meFailed } = useMe();
+  const mine = { author_id: me?.id, limit: 1 };
+  const own = useQuery({
+    queryKey: queryKeys.transactions.list(mine),
+    queryFn: ({ signal }) => getTransactions(mine, signal),
+    enabled: me?.balance_cents === 0,
+  });
   const { retrying, retry } = useRetry(() =>
-    Promise.all([operations, categories].map(({ isError, refetch }) => isError && refetch())),
+    Promise.all([operations, categories, own].map(({ isError, refetch }) => isError && refetch())),
   );
 
   const items = operations.data;
   const known = categories.data;
-  const failed = retrying || operations.isError || categories.isError;
+  const failed = retrying || operations.isError || categories.isError || own.isError;
+  const steps = stepsLeft({
+    balanceCents: me?.balance_cents,
+    own: own.data,
+    categories: known,
+  });
+  // Ошибку профиля показывает слой баланса, операции её не ждут.
+  const deciding = steps === null && !failed && !meFailed;
+  const starting = items && steps !== null && steps.length > 0;
+  const onlySteps = starting && items.length === 0;
 
   // Партнёр мог добавить категорию уже после загрузки списка. Пока номера те же, второй раз не спрашивать.
   const unknown =
@@ -61,25 +80,28 @@ export function RecentOperations() {
   return (
     <MoneyLayer tone="surface">
       <View style={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.title}>
-            <AppText variant="headline" accessibilityRole="header">
-              Последние операции
-            </AppText>
+        {starting ? <FirstSteps steps={steps} /> : null}
+        {onlySteps ? null : (
+          <View style={styles.header}>
+            <View style={styles.title}>
+              <AppText variant="headline" accessibilityRole="header">
+                Последние операции
+              </AppText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              aria-label="Все операции"
+              onPress={() => router.navigate('/operations')}
+              style={({ pressed }) => [styles.all, pressed && styles.pressed]}
+            >
+              <AppText variant="labelStrong" color="primary">
+                Все
+              </AppText>
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            aria-label="Все операции"
-            onPress={() => router.navigate('/operations')}
-            style={({ pressed }) => [styles.all, pressed && styles.pressed]}
-          >
-            <AppText variant="labelStrong" color="primary">
-              Все
-            </AppText>
-          </Pressable>
-        </View>
+        )}
         {failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : null}
-        {items && known ? (
+        {onlySteps ? null : items && known && !deciding ? (
           items.length > 0 ? (
             items.map((operation) => (
               <OperationRow
@@ -91,7 +113,7 @@ export function RecentOperations() {
                 onOpen={setOpened}
               />
             ))
-          ) : (
+          ) : steps === null ? null : (
             <View style={styles.empty}>
               <AppText variant="bodyText" color="ink-2" align="center">
                 Здесь появятся расходы и доходы
