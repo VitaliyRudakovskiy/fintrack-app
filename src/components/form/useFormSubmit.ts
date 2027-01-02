@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, NoResponseError } from '@/api/client';
-import { useBlockClose } from '@/components/operation/useBlockClose';
 
 /** unknown: ответа нет, запись могла пройти; refused: сервер её отклонил. */
 export type SubmitFailure = { kind: 'refused' | 'unknown'; error: unknown };
@@ -15,7 +14,7 @@ function toFailure(error: unknown): SubmitFailure | null {
 }
 
 /**
- * Отправка не денежной формы. Пока идёт запрос, второй не начинается и экран не закрывается.
+ * Отправка не денежной формы. Пока идёт запрос, второй не начинается. Экран держит useUnsavedChanges.
  * Сам запрос не повторяется: без ключа повтор создал бы вторую запись.
  */
 export function useFormSubmit<Input, Saved>(
@@ -27,8 +26,6 @@ export function useFormSubmit<Input, Saved>(
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState<{ value: Saved } | null>(null);
   const [failure, setFailure] = useState<SubmitFailure | null>(null);
-
-  useBlockClose(sending);
 
   const finish = useRef(onSaved);
   useEffect(() => {
@@ -60,6 +57,8 @@ export function useFormSubmit<Input, Saved>(
 
   return {
     submit,
+    sending,
+    saved: saved !== null,
     /** Ввод заперт: запрос идёт или запись уже создана и экран закрывается. */
     busy: sending || saved !== null,
     failure,

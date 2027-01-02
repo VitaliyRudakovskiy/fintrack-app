@@ -5,13 +5,15 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import type { Goal, GoalInput } from '@/api/goals';
 import { invalidateAfter } from '@/api/invalidate';
 import { FormScreen } from '@/components/form/FormScreen';
+import { UnsavedDialog } from '@/components/form/UnsavedDialog';
 import { useFormSubmit } from '@/components/form/useFormSubmit';
 import { useRestoreFocus } from '@/components/form/useRestoreFocus';
+import { useUnsavedChanges } from '@/components/form/useUnsavedChanges';
 import { TextField } from '@/components/ui/TextField';
 import { formatMoney } from '@/lib/money';
 import { spacing } from '@/theme/layout';
 
-import { goalInput, isWrongAmount } from './goalFormInput';
+import { goalInput, isWrongAmount, parseTarget } from './goalFormInput';
 
 /** Предела в API нет: длиннее название не помещается в строки списков. */
 const NAME_MAX = 60;
@@ -44,7 +46,8 @@ export function GoalForm({
   onSaved,
 }: GoalFormProps) {
   const queryClient = useQueryClient();
-  const { submit, busy, failure, clearFailure } = useFormSubmit(onSubmit, onSaved);
+  const form = useFormSubmit(onSubmit, onSaved);
+  const { submit, busy, failure, clearFailure } = form;
   const [name, setName] = useState(initial?.name ?? '');
   const [amount, setAmount] = useState(() =>
     initial?.target_cents ? formatMoney(initial.target_cents) : '',
@@ -62,6 +65,14 @@ export function GoalForm({
   const [unsure, setUnsure] = useState(false);
 
   const input = goalInput(name, amount);
+  const unsaved = useUnsavedChanges({
+    // Сумма, которую не разобрать, тоже введена человеком.
+    changed:
+      name.trim() !== (initial?.name ?? '') ||
+      parseTarget(amount) !== (initial?.target_cents ?? null),
+    sending: form.sending,
+    released: form.saved || locked !== null,
+  });
   const changed =
     unsure || input?.name !== initial?.name || input?.target_cents !== initial?.target_cents;
   const unknown = failure?.kind === 'unknown';
@@ -127,6 +138,7 @@ export function GoalForm({
           disabled={busy}
         />
       </View>
+      <UnsavedDialog {...unsaved} />
     </FormScreen>
   );
 }

@@ -6,8 +6,10 @@ import type { Category, CategoryInput } from '@/api/categories';
 import { invalidateAfter } from '@/api/invalidate';
 import { FormScreen } from '@/components/form/FormScreen';
 import { useFormSubmit } from '@/components/form/useFormSubmit';
+import { UnsavedDialog } from '@/components/form/UnsavedDialog';
 import { useLeaveWhen } from '@/components/form/useLeaveWhen';
 import { useRestoreFocus } from '@/components/form/useRestoreFocus';
+import { useUnsavedChanges } from '@/components/form/useUnsavedChanges';
 import { AppText } from '@/components/ui/AppText';
 import { ColorPicker } from '@/components/ui/ColorPicker';
 import { categoryIconNames, Icon } from '@/components/ui/Icon';
@@ -73,8 +75,8 @@ export function CategoryForm({
 }: CategoryFormProps) {
   const { scheme } = useTheme();
   const queryClient = useQueryClient();
-  const { submit, busy, failure, clearFailure } = useFormSubmit(onSubmit, onSaved);
-  useLeaveWhen(gone && !busy, () => onGone?.());
+  const form = useFormSubmit(onSubmit, onSaved);
+  const { submit, busy, failure, clearFailure } = form;
   const [entered, setInput] = useState(initial);
   const input = typeLocked ? { ...entered, type: initial.type } : entered;
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
@@ -85,7 +87,14 @@ export function CategoryForm({
   const exists = isConflict(failure?.error);
   /** Ответа на прошлую отправку не было: какие значения сейчас на сервере, неизвестно. */
   const [unsure, setUnsure] = useState(false);
-  const ready = name.trim() !== '' && (unsure || !sameCategory(input, initial));
+  const changed = !sameCategory(input, initial);
+  const unsaved = useUnsavedChanges({
+    changed,
+    sending: form.sending,
+    released: form.saved || gone,
+  });
+  useLeaveWhen(gone && !busy, () => onGone?.());
+  const ready = name.trim() !== '' && (unsure || changed);
   const icons =
     initial.icon && !ICONS[type].includes(initial.icon)
       ? [initial.icon, ...ICONS[type]]
@@ -185,6 +194,7 @@ export function CategoryForm({
         <ColorPicker value={color} onChange={(next) => change({ color: next })} />
       </View>
       {afterFields?.(busy)}
+      <UnsavedDialog {...unsaved} />
     </FormScreen>
   );
 }
