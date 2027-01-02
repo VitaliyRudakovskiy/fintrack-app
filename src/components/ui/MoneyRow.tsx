@@ -6,8 +6,7 @@ import type { ColorName } from '@/theme/colors';
 import { opacity, spacing } from '@/theme/layout';
 
 import { AppText } from './AppText';
-
-const TEXT_GAP = 2;
+import { WrapRow } from './WrapRow';
 
 type MoneyRowProps = {
   leading: ReactNode;
@@ -38,7 +37,13 @@ export function MoneyRow({
   const content = (
     <>
       <View aria-hidden>{leading}</View>
-      <View style={styles.texts}>
+      <WrapRow
+        end={
+          <AppText variant="rowAmount" color={amountColor} align="right" tabular numberOfLines={1}>
+            {amount}
+          </AppText>
+        }
+      >
         <AppText variant="body" numberOfLines={1}>
           {title}
         </AppText>
@@ -47,12 +52,7 @@ export function MoneyRow({
             {subtitle}
           </AppText>
         ) : null}
-      </View>
-      <View style={styles.amount}>
-        <AppText variant="rowAmount" color={amountColor} align="right" tabular numberOfLines={1}>
-          {amount}
-        </AppText>
-      </View>
+      </WrapRow>
       {trailing}
     </>
   );
@@ -83,14 +83,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing['space-12'],
     paddingVertical: spacing['space-8'],
-  },
-  texts: {
-    flex: 1,
-    minWidth: 0,
-    gap: TEXT_GAP,
-  },
-  amount: {
-    flexShrink: 0,
   },
   pressed: {
     opacity: opacity.pressed,

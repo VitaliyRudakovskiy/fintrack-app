@@ -2,10 +2,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { formatMoney } from '@/lib/money';
+import { useFontScale } from '@/lib/useFontScale';
 import { spacing } from '@/theme/layout';
 
 const HEIGHT = 34;
 const DAY_GAP = 6;
+/** «Сегодня» целиком: если рядом с крупным итогом столько нет, он уходит на вторую строку. */
+const LABEL_MIN = 68;
 
 type DayHeaderProps = {
   label: string;
@@ -15,9 +18,11 @@ type DayHeaderProps = {
 };
 
 export function DayHeader({ label, totalCents, first }: DayHeaderProps) {
+  const scale = useFontScale();
+  const grown = scale > 1;
   return (
-    <View style={[styles.day, first ? null : styles.gap]}>
-      <View style={styles.label}>
+    <View style={[styles.day, first ? null : styles.gap, grown && styles.wrap]}>
+      <View style={[styles.label, grown && { flexBasis: LABEL_MIN * scale }]}>
         <AppText variant="labelStrong" color="ink-2" accessibilityRole="header">
           {label}
         </AppText>
@@ -40,6 +45,10 @@ const styles = StyleSheet.create({
   },
   gap: {
     marginTop: DAY_GAP,
+  },
+  wrap: {
+    flexWrap: 'wrap',
+    rowGap: 0,
   },
   label: {
     flex: 1,

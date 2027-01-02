@@ -10,9 +10,10 @@ import { useLeaveWhen } from '@/components/form/useLeaveWhen';
 import { useBlockClose } from '@/components/operation/useBlockClose';
 import { AppText } from '@/components/ui/AppText';
 import { goBackOrHome } from '@/lib/navigation';
+import { useFontScale } from '@/lib/useFontScale';
 import { spacing } from '@/theme/layout';
 
-import { PresetCard } from './PresetCard';
+import { ONE_COLUMN_FROM, PresetCard } from './PresetCard';
 import {
   createLabel,
   createPresets,
@@ -97,6 +98,7 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
     );
   };
 
+  const oneColumn = useFontScale() >= ONE_COLUMN_FROM;
   const texts = attempt && failureTexts(attempt.requested, attempt.failed.length);
   return (
     <FormScreen
@@ -133,7 +135,7 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
               const exists = existing.has(key);
               const failed = failedKeys.has(key) && !ready.has(key);
               return (
-                <View key={key} style={styles.cell}>
+                <View key={key} style={[styles.cell, oneColumn && styles.whole]}>
                   <PresetCard
                     preset={preset}
                     status={failed ? 'failed' : exists || picked.has(key) ? 'on' : 'off'}
@@ -189,5 +191,8 @@ const styles = StyleSheet.create({
   cell: {
     width: '50%',
     paddingHorizontal: GAP / 2,
+  },
+  whole: {
+    width: '100%',
   },
 });

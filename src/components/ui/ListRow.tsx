@@ -1,10 +1,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { selectionProps, spokenSelectedProps } from '@/lib/a11y';
+import { useFontScale } from '@/lib/useFontScale';
 import { opacity, spacing } from '@/theme/layout';
 
 import { AppText } from './AppText';
 import { Icon, type IconColor } from './Icon';
+import { WrapRow } from './WrapRow';
 
 const HEIGHT = 56;
 const HEIGHT_WITH_SUBTITLE = 60;
@@ -38,6 +40,7 @@ export function ListRow({
   tone = 'default',
   onPress,
 }: ListRowProps) {
+  const grown = useFontScale() > 1;
   const danger = tone === 'danger';
   const selected = trailing === 'check';
   const mark =
@@ -50,8 +53,26 @@ export function ListRow({
       {icon === undefined ? null : (
         <Icon name={icon} color={danger ? 'danger' : iconColor} filled={selected} />
       )}
-      <View style={styles.texts}>
-        <AppText variant="body" color={danger ? 'danger' : 'ink'} numberOfLines={2}>
+      <WrapRow
+        end={
+          value ? (
+            <AppText
+              variant="labelText"
+              color="ink-3"
+              align="right"
+              numberOfLines={grown ? undefined : 1}
+            >
+              {value}
+            </AppText>
+          ) : null
+        }
+        endMax={grown ? '100%' : '50%'}
+      >
+        <AppText
+          variant="body"
+          color={danger ? 'danger' : 'ink'}
+          numberOfLines={grown ? undefined : 2}
+        >
           {title}
         </AppText>
         {subtitle ? (
@@ -59,24 +80,14 @@ export function ListRow({
             {subtitle}
           </AppText>
         ) : null}
-      </View>
-      {value ? (
-        <View style={styles.value}>
-          <AppText variant="labelText" color="ink-3" align="right" numberOfLines={1}>
-            {value}
-          </AppText>
-        </View>
-      ) : null}
+      </WrapRow>
       {mark ? <Icon {...mark} /> : null}
     </>
   );
 
   if (!onPress) {
     return (
-      <View
-        {...(selected ? spokenSelectedProps(label) : undefined)}
-        style={[styles.row, height]}
-      >
+      <View {...(selected ? spokenSelectedProps(label) : undefined)} style={[styles.row, height]}>
         {content}
       </View>
     );
@@ -101,14 +112,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing['space-12'],
     paddingVertical: spacing['space-8'],
-  },
-  texts: {
-    flex: 1,
-    minWidth: 0,
-  },
-  value: {
-    flexShrink: 0,
-    maxWidth: '50%',
   },
   pressed: {
     opacity: opacity.pressed,

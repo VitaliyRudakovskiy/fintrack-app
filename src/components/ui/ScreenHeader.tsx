@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { goBackOrHome } from '@/lib/navigation';
+import { useFontScale } from '@/lib/useFontScale';
 import type { ColorName } from '@/theme/colors';
 import { spacing, touchTarget } from '@/theme/layout';
 
@@ -55,6 +56,7 @@ export function ScreenHeader({
   rightLabel,
   onRightPress,
 }: ScreenHeaderProps) {
+  const grown = useFontScale() > 1;
   return (
     <View>
       <View style={styles.bar}>
@@ -76,7 +78,7 @@ export function ScreenHeader({
               variant="headline"
               color={color}
               align="center"
-              numberOfLines={1}
+              numberOfLines={grown ? 2 : 1}
               accessibilityRole="header"
             >
               {title}

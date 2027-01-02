@@ -1,9 +1,21 @@
 import { act, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { FontsLoadedContext } from '@/theme/fonts';
 import { ThemeProvider } from '@/theme/ThemeProvider';
+
+const applyFontScale = (fontScale: number) =>
+  Dimensions.set({
+    window: { ...Dimensions.get('window'), fontScale },
+    screen: { ...Dimensions.get('screen'), fontScale },
+  });
+
+// В заготовке React Native для тестов он 2, а обычный вид рассчитан на 1.
+applyFontScale(1);
+
+/** Во сколько раз система увеличила текст. */
+export const setFontScale = (fontScale: number) => act(() => applyFontScale(fontScale));
 
 export async function renderUI(element: ReactNode) {
   const root = createRoot({ textComponentTypes: ['Text', 'RCTText'] });

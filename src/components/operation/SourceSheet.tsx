@@ -6,13 +6,16 @@ import { queryKeys } from '@/api/keys';
 import { getSavings } from '@/api/savings';
 import { useMe } from '@/api/useMe';
 import { useRetry } from '@/api/useRetry';
+import { AmountText } from '@/components/ui/AmountText';
 import { AppText } from '@/components/ui/AppText';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Icon } from '@/components/ui/Icon';
 import { LoadError } from '@/components/ui/LoadError';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { WrapRow } from '@/components/ui/WrapRow';
 import { formatMoney, spokenMoney } from '@/lib/money';
 import { spaceKeyProps } from '@/lib/spaceKey';
+import { useFontScale } from '@/lib/useFontScale';
 import { opacity, radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -21,7 +24,6 @@ import type { Source } from './operationDraft';
 const TITLE = 'Откуда списать';
 const ROW_HEIGHT = 80;
 const GAP = 10;
-const TEXT_GAP = 2;
 const MARK_SIZE = 22;
 const AMOUNT = { width: 90, height: 20 };
 const CAPTION = { width: 120, height: 14 };
@@ -106,6 +108,7 @@ function SourceRow({
   onPress,
 }: SourceRowProps) {
   const { colors } = useTheme();
+  const grown = useFontScale() > 1;
   const loaded = balanceCents !== undefined;
   const left = loaded ? balanceCents - amountCents : 0;
   // Личный баланс может уйти в минус, копилка нет.
@@ -128,7 +131,20 @@ function SourceRow({
         pressed && styles.pressed,
       ]}
     >
-      <View style={styles.texts}>
+      <WrapRow
+        endWhole={loaded}
+        end={
+          loaded && grown ? (
+            <AmountText variant="amountSmall" color={`on-${source}`} cents={balanceCents} />
+          ) : loaded ? (
+            <AppText variant="amountSmall" color={`on-${source}`} tabular numberOfLines={1}>
+              {formatMoney(balanceCents)}
+            </AppText>
+          ) : failed ? null : (
+            <Skeleton {...AMOUNT} tone={source} />
+          )
+        }
+      >
         <AppText variant="headline" color={`on-${source}`} numberOfLines={1}>
           {name}
         </AppText>
@@ -139,16 +155,7 @@ function SourceRow({
         ) : failed ? null : (
           <Skeleton {...CAPTION} tone={source} />
         )}
-      </View>
-      {loaded ? (
-        <View style={styles.amount}>
-          <AppText variant="amountSmall" color={`on-${source}`} tabular numberOfLines={1}>
-            {formatMoney(balanceCents)}
-          </AppText>
-        </View>
-      ) : failed ? null : (
-        <Skeleton {...AMOUNT} tone={source} />
-      )}
+      </WrapRow>
       <Icon
         name={selected ? 'check-circle' : 'circle'}
         size={MARK_SIZE}
@@ -174,15 +181,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing['space-8'],
     paddingHorizontal: spacing['space-16'],
     borderRadius: radius['r-tile'],
-  },
-  texts: {
-    flex: 1,
-    minWidth: 0,
-    gap: TEXT_GAP,
-  },
-  amount: {
-    flexShrink: 0,
-    maxWidth: '60%',
   },
   pressed: {
     opacity: opacity.pressed,

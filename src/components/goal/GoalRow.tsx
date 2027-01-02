@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Goal } from '@/api/goals';
 import { AppText } from '@/components/ui/AppText';
 import { Icon } from '@/components/ui/Icon';
+import { WrapRow } from '@/components/ui/WrapRow';
 import { goalProgress } from '@/lib/goals';
 import { formatMoney, spokenMoney } from '@/lib/money';
 import { opacity, spacing } from '@/theme/layout';
@@ -10,7 +11,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export const GOAL_ROW_HEIGHT = 74;
 const CARET = 18;
-const TEXT_GAP = 2;
 const BAR_HEIGHT = 4;
 
 type GoalRowProps = {
@@ -43,19 +43,20 @@ export function GoalRow({ goal, closedOn, last, onPress }: GoalRowProps) {
       ]}
     >
       <View style={styles.main}>
-        <View style={styles.texts}>
+        <WrapRow
+          end={
+            <AppText variant="amountSmall" color="on-goal" align="right" numberOfLines={1}>
+              {formatMoney(cents)}
+            </AppText>
+          }
+        >
           <AppText variant="headline" color="on-goal" numberOfLines={1}>
             {name}
           </AppText>
           <AppText variant="caption" color="on-goal-2" numberOfLines={1}>
             {captionWith(formatMoney)}
           </AppText>
-        </View>
-        <View style={styles.amount}>
-          <AppText variant="amountSmall" color="on-goal" align="right" numberOfLines={1}>
-            {formatMoney(cents)}
-          </AppText>
-        </View>
+        </WrapRow>
         <Icon name="caret-right" size={CARET} color="on-goal-2" />
       </View>
       {closed || target === null ? null : (
@@ -87,14 +88,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing['space-12'],
-  },
-  texts: {
-    flex: 1,
-    minWidth: 0,
-    gap: TEXT_GAP,
-  },
-  amount: {
-    flexShrink: 0,
   },
   bar: {
     height: BAR_HEIGHT,

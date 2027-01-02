@@ -15,6 +15,7 @@ import { ListRow } from '@/components/ui/ListRow';
 import { LoadError } from '@/components/ui/LoadError';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { NO_FILTERS, useOperationFilters } from '@/lib/operationFilters';
+import { useButtonBasis } from '@/lib/useFontScale';
 import { spacing } from '@/theme/layout';
 
 export const TYPE_NAMES = {
@@ -60,6 +61,7 @@ export function FilterSheet({ visible, onClose }: FilterSheetProps) {
   const failed =
     retrying || (categories.isError && !categories.data) || (profiles.isError && !profiles.data);
 
+  const button = [styles.button, { flexBasis: useButtonBasis() }];
   const category = categories.data?.find(({ id }) => id === draft.categoryId);
 
   const selectType = (type: TransactionType | null) =>
@@ -81,7 +83,7 @@ export function FilterSheet({ visible, onClose }: FilterSheetProps) {
       footer={
         picking ? undefined : (
           <View style={styles.footer}>
-            <View style={styles.button}>
+            <View style={button}>
               <Button
                 title="Сбросить"
                 variant="soft"
@@ -89,7 +91,7 @@ export function FilterSheet({ visible, onClose }: FilterSheetProps) {
                 onPress={() => setDraft(NO_FILTERS)}
               />
             </View>
-            <View style={styles.button}>
+            <View style={button}>
               <Button
                 title="Показать"
                 fullWidth
@@ -220,6 +222,5 @@ const styles = StyleSheet.create({
   },
   button: {
     flexGrow: 1,
-    flexBasis: 132,
   },
 });

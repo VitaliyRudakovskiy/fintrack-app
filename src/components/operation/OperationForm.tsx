@@ -29,6 +29,7 @@ import { visibleTiles } from '@/lib/categoryOrder';
 import { useCreatedCategory } from '@/lib/createdCategory';
 import { formatDayShort, today as minskToday } from '@/lib/dates';
 import { formatMoney, parseMoney, toAmountText } from '@/lib/money';
+import { useFontScale } from '@/lib/useFontScale';
 import { useToday } from '@/lib/useToday';
 import { radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -57,6 +58,8 @@ const TILES = { regular: 7, compact: 3, scroll: 3 } as const;
 const TILE_HEIGHT = 70;
 const GAP = 10;
 const COMPACT_GAP = 8;
+/** Уже заметку не прочитать: при крупном шрифте она уходит под дату. */
+const NOTE_MIN = 120;
 const TYPES = [
   { value: 'expense', label: 'Расход' },
   { value: 'income', label: 'Доход' },
@@ -103,6 +106,7 @@ export function OperationForm(params: OperationFormProps) {
     ]),
   );
 
+  const scale = useFontScale();
   const layout = useEntryLayout();
   const compact = layout.variant !== 'regular';
   const rows = compact ? 1 : 2;
@@ -354,13 +358,15 @@ export function OperationForm(params: OperationFormProps) {
             disabled={form.locked}
             onPress={() => setSheet('date')}
           />
-          <NoteInput
-            value={draft.note}
-            onChangeText={(note) => change({ set: 'note', note })}
-            onFocus={() => setNoteFocused(true)}
-            onBlur={() => setNoteFocused(false)}
-            disabled={form.locked}
-          />
+          <View style={[styles.note, scale > 1 && { flexBasis: NOTE_MIN * scale }]}>
+            <NoteInput
+              value={draft.note}
+              onChangeText={(note) => change({ set: 'note', note })}
+              onFocus={() => setNoteFocused(true)}
+              onBlur={() => setNoteFocused(false)}
+              disabled={form.locked}
+            />
+          </View>
         </View>
       </View>
       <UnknownResultDialog
@@ -425,6 +431,12 @@ const styles = StyleSheet.create({
   },
   details: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing['space-8'],
+  },
+  note: {
+    flex: 1,
+    flexDirection: 'row',
+    minWidth: 0,
   },
 });

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatMoney, spokenMoney } from '@/lib/money';
 import { spokenProps } from '@/lib/spokenProps';
+import { useFontScale } from '@/lib/useFontScale';
 import { opacity, spacing, touchTarget } from '@/theme/layout';
 import type { TextVariant } from '@/theme/typography';
 
@@ -54,6 +55,8 @@ export function BalanceChange({
 }: BalanceChangeProps) {
   const { text, textSecondary } = useLayerColors(tone);
   const look = LOOKS[variant];
+  // Крупные суммы встают под подпись, а не сжимают её.
+  const grown = useFontScale() > 1;
   const layer = variant === 'layer';
   const spoken = `${label}: ${spokenChange(fromCents, toCents)}`;
   const gap = layer ? styles.layerGap : styles.inlineGap;
@@ -88,15 +91,21 @@ export function BalanceChange({
       </>
     );
 
-  const row = [styles.row, gap, layer ? styles.layer : styles.inline];
+  const row = [styles.row, gap, layer ? styles.layer : styles.inline, grown && styles.wrap];
   const content = (
     <>
-      <View style={layer ? styles.layerLabel : styles.inlineLabel}>
+      <View style={layer ? styles.layerLabel : grown ? styles.whole : styles.inlineLabel}>
         <AppText variant={look.label} color={layer ? text : textSecondary} numberOfLines={1}>
           {label}
         </AppText>
       </View>
-      <View style={[styles.amounts, gap, layer ? styles.layerAmounts : styles.inlineAmounts]}>
+      <View
+        style={[
+          styles.amounts,
+          gap,
+          layer ? styles.layerAmounts : [styles.inlineAmounts, grown && styles.whole],
+        ]}
+      >
         {amounts}
       </View>
     </>
@@ -152,6 +161,12 @@ const styles = StyleSheet.create({
   inlineAmounts: {
     maxWidth: '85%',
     justifyContent: 'center',
+  },
+  wrap: {
+    flexWrap: 'wrap',
+  },
+  whole: {
+    maxWidth: '100%',
   },
   layer: {
     flexWrap: 'wrap',

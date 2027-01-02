@@ -10,6 +10,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { selectionProps } from '@/lib/a11y';
 import { monthOf, monthRange, monthShort, type ISODate, type Period } from '@/lib/dates';
 import { usePeriod } from '@/lib/period';
+import { useFontScale } from '@/lib/useFontScale';
 import { useToday } from '@/lib/useToday';
 import { opacity, radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -20,6 +21,9 @@ const MONTH_HEIGHT = 46;
 const FIELD_HEIGHT = 48;
 const FIELD_ICON = 20;
 const FIELD_PADDING = 14;
+/** «По 30 сентября» и всё, что в поле кроме текста. */
+const FIELD_TEXT = 112;
+const FIELD_REST = 2 * FIELD_PADDING + FIELD_ICON + spacing['space-8'];
 /** По четыре месяца в ряду. */
 const ROWS = [1, 5, 9].map((first) => [0, 1, 2, 3].map((shift) => first + shift));
 
@@ -113,7 +117,7 @@ export function PeriodSheet({ visible, onClose }: PeriodSheetProps) {
               Или свои даты
             </AppText>
           </View>
-          <View style={styles.row}>
+          <View style={[styles.row, styles.dates]}>
             <DateField
               label={`С ${dateFieldLabel(draft.from, today)}`}
               onPress={() => setPicking('from')}
@@ -182,6 +186,7 @@ function Months({ year, draft, today, onSelect }: MonthsProps) {
 
 function DateField({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
+  const scale = useFontScale();
   return (
     <Pressable
       accessibilityRole="button"
@@ -190,6 +195,7 @@ function DateField({ label, onPress }: { label: string; onPress: () => void }) {
       style={({ pressed }) => [
         styles.cell,
         styles.field,
+        scale > 1 && { flexBasis: FIELD_TEXT * scale + FIELD_REST },
         { backgroundColor: colors['surface-2'] },
         pressed && styles.pressed,
       ]}
@@ -218,6 +224,10 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing['space-8'],
+  },
+  // При крупном шрифте поля дат встают одно под другим.
+  dates: {
+    flexWrap: 'wrap',
   },
   cell: {
     flex: 1,

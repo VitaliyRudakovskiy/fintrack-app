@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Icon } from '@/components/ui/Icon';
 import { spaceKeyProps } from '@/lib/spaceKey';
+import { useFontScale } from '@/lib/useFontScale';
 import { categoryColor } from '@/theme/category-color';
 import { opacity, radius } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -12,6 +13,8 @@ import type { Preset } from './presets';
 const HEIGHT = 52;
 /** Уже «Подработка» в две колонки не помещается и рвётся посреди слова. */
 const WIDE_FROM = 380;
+/** С такого увеличения шрифта карточки стоят в одну колонку. */
+export const ONE_COLUMN_FROM = 1.3;
 const WIDE = { gap: 6, paddingHorizontal: 10 };
 const NARROW = { gap: 4, paddingHorizontal: 8 };
 const ICON_SIZE = 20;
@@ -38,7 +41,8 @@ export function PresetCard({
   onPress,
 }: PresetCardProps) {
   const { colors, scheme } = useTheme();
-  const wide = useWindowDimensions().width >= WIDE_FROM;
+  const scale = useFontScale();
+  const wide = useWindowDimensions().width >= WIDE_FROM || scale >= ONE_COLUMN_FROM;
   return (
     <Pressable
       role="checkbox"

@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { spokenMoney } from '@/lib/money';
+import { useFontScale } from '@/lib/useFontScale';
 import { spacing } from '@/theme/layout';
 
 const AMOUNTS = [
@@ -12,11 +13,14 @@ const AMOUNTS = [
   { title: '100', cents: 10000 },
   { title: '200', cents: 20000 },
 ];
-const AMOUNT_MIN = 56;
-const OTHER_MIN = 110;
+/** Второе число: сколько нужно тексту при увеличении шрифта в один раз. */
+const AMOUNT_MIN = [56, 40] as const;
+const OTHER_MIN = [110, 66] as const;
 
 /** Открывает пополнение цели с готовой суммой. Сам ничего не отправляет. */
 export function QuickDeposit({ goalId }: { goalId: number }) {
+  const scale = useFontScale();
+  const minWidth = ([usual, text]: readonly [number, number]) => Math.max(usual, text * scale);
   // Два быстрых нажатия открыли бы две формы.
   const opened = useRef(false);
   useFocusEffect(
@@ -37,7 +41,7 @@ export function QuickDeposit({ goalId }: { goalId: number }) {
       </AppText>
       <View style={styles.row}>
         {AMOUNTS.map(({ title, cents }) => (
-          <View key={title} style={styles.amount}>
+          <View key={title} style={[styles.amount, { minWidth: minWidth(AMOUNT_MIN) }]}>
             <Button
               title={title}
               accessibilityLabel={`Пополнить на ${spokenMoney(cents)}`}
@@ -48,7 +52,7 @@ export function QuickDeposit({ goalId }: { goalId: number }) {
             />
           </View>
         ))}
-        <View style={styles.other}>
+        <View style={{ minWidth: minWidth(OTHER_MIN) }}>
           <Button
             title="Другая"
             accessibilityLabel="Другая сумма"
@@ -79,9 +83,5 @@ const styles = StyleSheet.create({
   amount: {
     flexGrow: 1,
     flexBasis: 0,
-    minWidth: AMOUNT_MIN,
-  },
-  other: {
-    minWidth: OTHER_MIN,
   },
 });

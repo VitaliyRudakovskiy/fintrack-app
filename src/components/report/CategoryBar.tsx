@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Icon } from '@/components/ui/Icon';
+import { WrapRow } from '@/components/ui/WrapRow';
 import { formatMoney, spokenMoney, spokenPercent } from '@/lib/money';
 import { categoryColor } from '@/theme/category-color';
 import { opacity, spacing } from '@/theme/layout';
@@ -47,22 +48,30 @@ export function CategoryBar({
     >
       <Icon name={icon} size={ICON_SIZE} color={tint} />
       <View style={styles.main}>
+        {/* Ряд: сам WrapRow растягивается по высоте, если стоит в колонке. */}
         <View style={styles.texts}>
-          <View style={styles.name}>
-            <AppText variant="body" numberOfLines={1}>
-              {name}
-            </AppText>
-          </View>
-          <View style={styles.fixed}>
-            <AppText variant="caption" color="ink-3" numberOfLines={1}>
-              {percentLabel}
-            </AppText>
-          </View>
-          <View style={[styles.fixed, styles.amount]}>
-            <AppText variant="rowAmount" align="right" tabular numberOfLines={1}>
-              {formatMoney(amountCents)}
-            </AppText>
-          </View>
+          <WrapRow
+            end={
+              <View style={styles.amount}>
+                <AppText variant="rowAmount" align="right" tabular numberOfLines={1}>
+                  {formatMoney(amountCents)}
+                </AppText>
+              </View>
+            }
+          >
+            <View style={styles.texts}>
+              <View style={styles.name}>
+                <AppText variant="body" numberOfLines={1}>
+                  {name}
+                </AppText>
+              </View>
+              <View style={styles.fixed}>
+                <AppText variant="caption" color="ink-3" numberOfLines={1}>
+                  {percentLabel}
+                </AppText>
+              </View>
+            </View>
+          </WrapRow>
         </View>
         <View
           testID="category-bar"

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { LoadError } from '@/components/ui/LoadError';
 import { MoneyLayer } from '@/components/ui/MoneyLayer';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useButtonBasis } from '@/lib/useFontScale';
 import { spacing } from '@/theme/layout';
 
 import { DepositsLink } from './DepositsLink';
@@ -27,6 +28,7 @@ export function SavingsLayer() {
   });
   const { retrying, retry } = useRetry(refetch);
   const failed = isError || retrying;
+  const action = [styles.action, { flexBasis: useButtonBasis() }];
 
   return (
     <MoneyLayer tone="savings">
@@ -48,7 +50,7 @@ export function SavingsLayer() {
           )}
         </View>
         <View style={styles.actions}>
-          <View style={styles.action}>
+          <View style={action}>
             <Button
               title="Пополнить"
               variant="savings"
@@ -56,7 +58,7 @@ export function SavingsLayer() {
               onPress={() => router.navigate('/deposit')}
             />
           </View>
-          <View style={styles.action}>
+          <View style={action}>
             <Button
               title="Потратить"
               variant="savingsSoft"
@@ -90,6 +92,5 @@ const styles = StyleSheet.create({
   },
   action: {
     flexGrow: 1,
-    flexBasis: 132,
   },
 });
