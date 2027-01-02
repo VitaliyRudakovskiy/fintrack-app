@@ -38,6 +38,9 @@ type Session = {
 /** Спящий сервер отвечает до минуты, а выйти человек хочет сейчас. */
 const LOGOUT_WAIT_MS = 10_000;
 
+/** Выход из сеанса с этим токеном. */
+type Leaving = { token: string | null; promise: Promise<void>; stopWaiting: () => void };
+
 const SessionContext = createContext<Session | null>(null);
 
 // Токен нужен запросам раньше, чем React перерисует экран, поэтому живёт вне состояния.
@@ -54,12 +57,13 @@ function inOrder<T>(write: () => Promise<T>): Promise<T> {
   return result;
 }
 
-async function revokeToken(): Promise<void> {
+/** ended: сеанс кончился раньше, и ждать сервер незачем. */
+async function revokeToken(ended: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout>;
   const waited = new Promise<void>((resolve) => {
     timer = setTimeout(resolve, LOGOUT_WAIT_MS);
   });
-  await Promise.race([waited, logout().catch(() => {})]).finally(() => clearTimeout(timer));
+  await Promise.race([waited, ended, logout().catch(() => {})]).finally(() => clearTimeout(timer));
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -94,28 +98,45 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const leaving = useRef<Promise<void> | null>(null);
+  const leaving = useRef<Leaving | null>(null);
 
   // Второй 401 сюда не дойдёт: токена, с которым он ушёл, уже нет.
   // Во время выхода это не отказ сервера: «Войдите снова» человек не увидит.
-  useEffect(() => onUnauthorized(() => void endSession(leaving.current === null)), [endSession]);
+  useEffect(
+    () =>
+      onUnauthorized(() => {
+        const own = leaving.current?.token === token ? leaving.current : null;
+        void endSession(own === null);
+        own?.stopWaiting();
+      }),
+    [endSession],
+  );
 
   const logoutAndSignOut = useCallback(() => {
+    const own = token;
+    const previous = leaving.current;
+    if (previous && (own === null || previous.token === own)) return previous.promise;
+
+    let stopWaiting = () => {};
+    const ended = new Promise<void>((resolve) => {
+      stopWaiting = resolve;
+    });
     const leave = async () => {
-      const own = token;
       // После 401 кэш уже пуст.
       const profileId = queryClient.getQueryData<Profile>(queryKeys.me)?.id;
-      await revokeToken();
+      await revokeToken(ended);
       if (profileId !== undefined && !(await forgetPendingOperation(profileId))) {
-        await forgetPendingOperation(profileId);
+        // Пока удаляли, мог начаться новый сеанс: запись может быть уже его.
+        const replaced = token !== null && token !== own;
+        if (!replaced) await forgetPendingOperation(profileId);
       }
-      // Пока ждали, 401 мог завершить сеанс, а следующий человек войти.
       if (token === own) await endSession(false);
     };
-    leaving.current ??= leave().finally(() => {
-      leaving.current = null;
+    const promise = leave().finally(() => {
+      if (leaving.current?.promise === promise) leaving.current = null;
     });
-    return leaving.current;
+    leaving.current = { token: own, promise, stopWaiting };
+    return promise;
   }, [queryClient, endSession]);
 
   const session = useMemo<Session>(

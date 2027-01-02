@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { closeGoal } from '@/api/closeGoal';
 import { currentSession } from '@/api/currentSession';
@@ -37,7 +37,11 @@ export function useArchiveGoal(id: number, readFresh: ReadFresh<Goal>) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const sayAlready = () => show({ tone: 'error', message: LOST_GOAL.closed });
+  /** Ответа на своё закрытие не было: найдя цель закрытой, нельзя говорить, что её закрыл другой. */
+  const unsure = useRef(false);
+  const sayAlready = () => {
+    if (!unsure.current) show({ tone: 'error', message: LOST_GOAL.closed });
+  };
 
   const ask = () =>
     readFresh((goal) => {
@@ -67,6 +71,7 @@ export function useArchiveGoal(id: number, readFresh: ReadFresh<Goal>) {
       setShown(outcome.goal);
       setError(ERRORS.changed);
     } else if (outcome.status === 'failed' || outcome.status === 'noResponse') {
+      if (outcome.status === 'noResponse') unsure.current = true;
       setError(ERRORS[outcome.status]);
     } else {
       // gone: об удалении скажет сам экран, когда обновится.

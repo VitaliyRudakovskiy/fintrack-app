@@ -211,6 +211,24 @@ describe.each([
   });
 });
 
+test.each(['повтор', 'новое открытие'])(
+  'ответ потерян и проверить не вышло, потом цель закрыта (%s): чужим закрытием не называем',
+  async (way) => {
+    const { container } = await ask();
+    archive.mockRejectedValueOnce(lost);
+    load.mockRejectedValueOnce(lost);
+    await confirm(container);
+    expect(sees(container, NO_ANSWER)).toBe(true);
+    archive.mockRejectedValueOnce(conflict);
+    load.mockResolvedValue(ARCHIVED);
+    if (way === 'новое открытие') await tap(container, 'Оставить открытой');
+    await confirm(container);
+    expect(sees(container, TITLE)).toBe(false);
+    expect(buttons(container, 'Закрыть цель')).toHaveLength(0);
+    expect(mockShow).not.toHaveBeenCalled();
+  },
+);
+
 test('пустая цель: свой текст, отправлен ноль', async () => {
   load.mockResolvedValue({ ...GOAL, current_cents: 0 });
   const { container } = await ask();

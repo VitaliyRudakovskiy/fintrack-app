@@ -82,6 +82,19 @@ test('свой цвет первый и выбран, отдаётся как п
   expect(onChange.mock.calls).toEqual([['#c2553a']]);
 });
 
+test('исходный цвет остаётся в ряду после выбора другого', async () => {
+  const { container } = await renderUI(picker({ value: '#A3541F', initial: '#C2553A' }));
+  expect(names(container)).toEqual(['Текущий цвет', ...NAMES]);
+  expect(selected(container)).toEqual(['Оранжевый']);
+  await press(swatches(container)[0]);
+  expect(onChange.mock.calls).toEqual([['#C2553A']]);
+});
+
+test('исходный цвет из набора второй раз не показан', async () => {
+  const { container } = await renderUI(picker({ value: '#2B6590', initial: '#a3541f' }));
+  expect(names(container)).toEqual(NAMES);
+});
+
 test.each([null, '', 'red', '#FFF', '#12345G'])('значение %j: ничего не выбрано', async (value) => {
   const { container } = await renderUI(picker({ value }));
   expect(names(container)).toEqual(NAMES);

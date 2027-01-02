@@ -191,7 +191,11 @@ export function CategoryForm({
         <AppText variant="captionStrong" color="ink-2">
           Цвет
         </AppText>
-        <ColorPicker value={color} onChange={(next) => change({ color: next })} />
+        <ColorPicker
+          value={color}
+          initial={initial.color}
+          onChange={(next) => change({ color: next })}
+        />
       </View>
       {afterFields?.(busy)}
       <UnsavedDialog {...unsaved} />

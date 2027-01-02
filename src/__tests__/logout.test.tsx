@@ -169,6 +169,94 @@ test('пока ждали ответа, вошёл другой: его сеан
   expect(client.getQueryData(queryKeys.me)).toEqual(MAKSIM);
 });
 
+test('пока ждали ответа, тот же человек вошёл снова: его новая операция цела', async () => {
+  const logout = deferred<Response>();
+  fetchMock.mockReturnValueOnce(logout.promise).mockImplementation(unauthorized);
+  await leave();
+  await act(async () => void (await request('GET', '/goals').catch(() => {})));
+  await wait(0);
+  expect(mockStored.has(OWN)).toBe(false);
+  await act(async () => session().signIn('token-2', ANNA));
+  const fresh = pending(1).replace('aaaaaaaa', 'bbbbbbbb');
+  mockStored.set(OWN, fresh);
+  logout.resolve(new Response(null, { status: 204 }));
+  await wait(10_000);
+  expect(session().status).toBe('signedIn');
+  expect(mockStored.get(OWN)).toBe(fresh);
+});
+
+test.each(['сервер молчит', 'хранилище занято'])(
+  'прежний выход не закончился (%s): следующий человек выходит сам',
+  async (why) => {
+    const removed = deferred<boolean>();
+    fetchMock.mockReturnValueOnce(new Promise(() => {})).mockImplementation(unauthorized);
+    await leave();
+    if (why === 'хранилище занято') {
+      remove.mockImplementation(async (key) => {
+        if (key === OWN) return removed.promise;
+        return mockStored.delete(key);
+      });
+    }
+    await act(async () => void (await request('GET', '/goals').catch(() => {})));
+    await act(async () => session().signIn('token-2', MAKSIM));
+    await leave();
+    await wait(0);
+    expect(fetchMock.mock.calls.map(([, init]) => init.headers.Authorization)).toEqual([
+      'Bearer token-1',
+      'Bearer token-1',
+      'Bearer token-2',
+    ]);
+    expect(session()).toMatchObject({ status: 'signedOut', expired: false });
+    expect(mockStored.has(OTHER)).toBe(false);
+    removed.resolve(true);
+    await wait(0);
+  },
+);
+
+/** Выход Анны застрял на хранилище, 401 закончил сеанс, вошёл следующий. Возвращает конец удаления. */
+async function stuckThenSignIn(next: Profile) {
+  const removed = deferred<boolean>();
+  fetchMock.mockReturnValueOnce(new Promise(() => {})).mockImplementationOnce(unauthorized);
+  await leave();
+  remove.mockImplementationOnce(async () => {
+    mockStored.delete(STORAGE_KEYS.token);
+    return true;
+  });
+  remove.mockImplementationOnce(() => removed.promise);
+  await act(async () => void (await request('GET', '/goals').catch(() => {})));
+  await act(async () => session().signIn('token-2', next));
+  return removed;
+}
+
+test('удаление не удалось уже после нового входа: вторая попытка не трогает новую операцию', async () => {
+  const removed = await stuckThenSignIn(ANNA);
+  const fresh = pending(1).replace('aaaaaaaa', 'bbbbbbbb');
+  mockStored.set(OWN, fresh);
+  await act(async () => removed.resolve(false));
+  await wait(0);
+  expect(mockStored.get(OWN)).toBe(fresh);
+  expect(session().status).toBe('signedIn');
+});
+
+test('401 нового сеанса при незаконченном прежнем выходе: «Войдите снова» есть', async () => {
+  const removed = await stuckThenSignIn(MAKSIM);
+  fetchMock.mockImplementation(unauthorized);
+  await act(async () => void (await request('GET', '/goals').catch(() => {})));
+  expect(session()).toMatchObject({ status: 'signedOut', expired: true });
+  await act(async () => removed.resolve(true));
+});
+
+test('прежний выход закончился во время следующего: тот остаётся выходом', async () => {
+  const removed = await stuckThenSignIn(MAKSIM);
+  fetchMock.mockReturnValueOnce(new Promise(() => {})).mockImplementation(unauthorized);
+  await leave();
+  await act(async () => removed.resolve(true));
+  await wait(0);
+  await act(async () => void (await request('GET', '/goals').catch(() => {})));
+  await wait(0);
+  expect(session()).toMatchObject({ status: 'signedOut', expired: false });
+});
+
 test('операция не удалилась: одна повторная попытка', async () => {
   let refusals = 1;
   remove.mockImplementation(async (key) => {

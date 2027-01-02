@@ -136,6 +136,15 @@ test('значок вне набора расходов остаётся пер�
   expect(isDisabled(container)).toBe(true);
 });
 
+test('цвет не из набора можно вернуть после выбора другого', async () => {
+  load.mockResolvedValue([{ ...PET, color: '#C2553A' }]);
+  const { container } = await show();
+  await press(button(container, 'Синий'));
+  expect(isDisabled(container)).toBe(false);
+  await press(button(container, 'Текущий цвет'));
+  expect(isDisabled(container)).toBe(true);
+});
+
 test('название занято: текст, ввод сохранён', async () => {
   const { container } = await show();
   await rename(container, 'пРОДУКТЫ');
@@ -174,6 +183,19 @@ describe('смена типа отклонена', () => {
     await save(container);
     expect(sees(container, EXISTS)).toBe(true);
     expect(selectedTab(container)).toBe(1);
+  });
+
+  test('идущий запрос списка начат до появления тёзки: причину даёт новый', async () => {
+    const { container, client } = await refuse('Отпуск');
+    const old = deferred<Category[]>();
+    load.mockReturnValueOnce(old.promise);
+    await act(async () => void client.refetchQueries({ queryKey: queryKeys.categories }));
+    load.mockResolvedValue([PET, { ...GIFTS, name: 'Отпуск' }]);
+    await save(container);
+    await act(async () => old.resolve([FOOD, GIFTS, PET]));
+    await wait(0);
+    expect(sees(container, EXISTS)).toBe(true);
+    expect(sees(container, LOCKED)).toBe(false);
   });
 
   test('тёзка прежнего типа и сама категория не в счёт', async () => {

@@ -34,24 +34,26 @@ const SWATCHES: readonly Swatch[] = (Object.keys(NAMES) as (keyof typeof NAMES)[
 const HEX = /^#[\da-f]{6}$/i;
 const same = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
 
+const isOwn = (color: string | null): color is string =>
+  color !== null && HEX.test(color) && !SWATCHES.some(({ hex }) => same(hex, color));
+
 type ColorPickerProps = {
   /** Светлый цвет категории из API. Цвета нет среди восьми: он стоит первым. */
   value: string | null;
+  /** С этого цвета начали: если его нет среди восьми, он остаётся в ряду и после выбора другого. */
+  initial?: string | null;
   /** Всегда светлый цвет, в тёмной теме тоже. */
   onChange: (lightHex: string) => void;
 };
 
-export function ColorPicker({ value, onChange }: ColorPickerProps) {
+export function ColorPicker({ value, initial = null, onChange }: ColorPickerProps) {
   const { scheme } = useTheme();
   const current = value && HEX.test(value) ? value : null;
-  const own =
-    current && !SWATCHES.some(({ hex }) => same(hex, current))
-      ? [{ hex: current, name: 'Текущий цвет' }]
-      : [];
+  const own = [initial, current].find(isOwn);
 
   return (
     <View style={styles.row}>
-      {[...own, ...SWATCHES].map(({ hex, name }) => {
+      {[...(own ? [{ hex: own, name: 'Текущий цвет' }] : []), ...SWATCHES].map(({ hex, name }) => {
         const selected = current !== null && same(hex, current);
         const color = categoryColor(hex, scheme);
         return (

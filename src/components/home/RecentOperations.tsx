@@ -60,7 +60,7 @@ export function RecentOperations() {
     own: own.data,
     categories: known,
   });
-  // Ошибку профиля показывает слой баланса, операции её не ждут.
+  // Ошибку профиля показывает слой баланса, операции её не ждут. Непустой список ждать не заставляет.
   const deciding = steps === null && !failed && !meFailed;
   const starting = items && steps !== null && steps.length > 0;
   const onlySteps = starting && items.length === 0;
@@ -101,7 +101,7 @@ export function RecentOperations() {
           </View>
         )}
         {failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : null}
-        {onlySteps ? null : items && known && !deciding ? (
+        {onlySteps ? null : items && known && !(deciding && items.length === 0) ? (
           items.length > 0 ? (
             items.map((operation) => (
               <OperationRow

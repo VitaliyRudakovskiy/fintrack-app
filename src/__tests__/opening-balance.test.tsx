@@ -36,6 +36,13 @@ jest.mock('@/lib/storage', () => ({
     mockStorageWorks && Boolean(mockStored.set(key, value)),
   removeItem: async (key: string) => mockStored.delete(key) || true,
 }));
+let mockReturn: () => void;
+jest.mock('@/lib/pageReturn', () => ({
+  onPageReturn: (listener: () => void) => {
+    mockReturn = listener;
+    return () => {};
+  },
+}));
 jest.mock('@/components/ui/Snackbar', () => ({ useSnackbar: () => ({ show: jest.fn() }) }));
 jest.mock('@/api/session', () => ({ useSession: () => ({ status: 'signedIn' }) }));
 jest.mock('@/api/auth', () => ({ getMe: jest.fn() }));
@@ -256,6 +263,18 @@ test('запись старше 47 часов: повтора нет, предл
   put({ createdAt: NOW - 48 * HOUR });
   const { container } = await show();
   await checksBalance(container, 'Повторить уже нельзя. Проверьте баланс');
+  expect(sendMoney).not.toHaveBeenCalled();
+});
+
+test('страница вернулась с незавершённым остатком: окно с другой суммой закрыто', async () => {
+  const { container } = await fill();
+  await tap(container, 'Внести остаток');
+  expect(sees(container, ASK)).toBe(true);
+  put({ body: { amount_cents: 7700 } });
+  await act(async () => mockReturn());
+  await wait(0);
+  expect(sees(container, ASK)).toBe(false);
+  expect(sees(container, '77,00') && sees(container, NO_RESPONSE)).toBe(true);
   expect(sendMoney).not.toHaveBeenCalled();
 });
 

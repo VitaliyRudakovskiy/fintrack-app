@@ -141,6 +141,26 @@ test.each([
   expect(sees(container, EMPTY)).toBe(false);
 });
 
+test('баланс стал нулём: список остаётся на экране, пока ищем свои операции', async () => {
+  loadMe.mockResolvedValue({ id: 1, balance_cents: 500 });
+  operations = [operation(1)];
+  loadCategories.mockResolvedValue([CATEGORY]);
+  const { container, client } = await show();
+  await wait(0);
+  const own = deferred<unknown>();
+  loadOperations.mockReturnValue(own.promise);
+  loadMe.mockResolvedValue({ id: 1, balance_cents: 0 });
+  await act(async () => client.invalidateQueries({ queryKey: queryKeys.me }));
+  await wait(0);
+  expect(sees(container, 'Кафе')).toBe(true);
+  expect(byRole(container, 'progressbar')).toHaveLength(0);
+  expect(steps(container)).toEqual([]);
+  await act(async () => own.resolve(operations));
+  await wait(0);
+  expect(sees(container, 'Кафе')).toBe(true);
+  expect(steps(container)).toEqual([]);
+});
+
 test('свои операции не загрузились: шагов нет, «Повторить» перечитывает их', async () => {
   loadOperations.mockImplementation(async ({ author_id }: { author_id?: number }) => {
     if (author_id) throw new Error('нет сети');
