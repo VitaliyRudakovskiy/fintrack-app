@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -12,10 +13,11 @@ import {
 import { getItem, removeItem, setItem } from '@/lib/storage';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 
-import type { Profile } from './auth';
+import { logout, type Profile } from './auth';
 import { onUnauthorized, setTokenGetter } from './client';
 import { renewSession } from './currentSession';
 import { queryKeys } from './keys';
+import { forgetPendingOperation } from './useMoneyMutation';
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn';
 
@@ -26,7 +28,15 @@ type Session = {
   signIn: (token: string, profile: Profile) => Promise<void>;
   /** Завершает сеанс на этом устройстве, на сервер не обращается. Повторный вызов безопасен. */
   signOut: () => Promise<void>;
+  /**
+   * Выход человека: отзывает токен и стирает с устройства всё, что относится к профилю, кроме темы.
+   * Без сети и при ошибке сервера выходит только на устройстве. Не отклоняется.
+   */
+  logoutAndSignOut: () => Promise<void>;
 };
+
+/** Спящий сервер отвечает до минуты, а выйти человек хочет сейчас. */
+const LOGOUT_WAIT_MS = 10_000;
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -42,6 +52,14 @@ function inOrder<T>(write: () => Promise<T>): Promise<T> {
   // Без catch одна сбойная запись остановила бы все следующие.
   lastWrite = result.catch(() => {});
   return result;
+}
+
+async function revokeToken(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout>;
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, LOGOUT_WAIT_MS);
+  });
+  await Promise.race([waited, logout().catch(() => {})]).finally(() => clearTimeout(timer));
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -76,8 +94,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const leaving = useRef<Promise<void> | null>(null);
+
   // Второй 401 сюда не дойдёт: токена, с которым он ушёл, уже нет.
-  useEffect(() => onUnauthorized(() => void endSession(true)), [endSession]);
+  // Во время выхода это не отказ сервера: «Войдите снова» человек не увидит.
+  useEffect(() => onUnauthorized(() => void endSession(leaving.current === null)), [endSession]);
+
+  const logoutAndSignOut = useCallback(() => {
+    const leave = async () => {
+      const own = token;
+      // После 401 кэш уже пуст.
+      const profileId = queryClient.getQueryData<Profile>(queryKeys.me)?.id;
+      await revokeToken();
+      if (profileId !== undefined && !(await forgetPendingOperation(profileId))) {
+        await forgetPendingOperation(profileId);
+      }
+      // Пока ждали, 401 мог завершить сеанс, а следующий человек войти.
+      if (token === own) await endSession(false);
+    };
+    leaving.current ??= leave().finally(() => {
+      leaving.current = null;
+    });
+    return leaving.current;
+  }, [queryClient, endSession]);
 
   const session = useMemo<Session>(
     () => ({
@@ -95,8 +134,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (token === next) setStatus('signedIn');
       },
       signOut: () => endSession(false),
+      logoutAndSignOut,
     }),
-    [status, expired, queryClient, endSession],
+    [status, expired, queryClient, endSession, logoutAndSignOut],
   );
 
   return <SessionContext value={session}>{children}</SessionContext>;

@@ -10,6 +10,7 @@ import { getProfiles, type ProfileSummary } from '@/api/profiles';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useMe } from '@/api/useMe';
 import { useRetry } from '@/api/useRetry';
+import { SignOut } from '@/components/profile/SignOut';
 import { THEME_LABELS, ThemeSheet } from '@/components/profile/ThemeSheet';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -105,6 +106,9 @@ export default function ProfileScreen() {
           )}
         </View>
         {partner ? <Partner profile={partner} /> : null}
+        <View style={styles.signOut}>
+          <SignOut />
+        </View>
       </View>
       <ThemeSheet visible={choosingTheme} onClose={closeTheme} />
     </Screen>
@@ -179,6 +183,9 @@ const styles = StyleSheet.create({
   rows: {
     gap: spacing['space-4'],
     marginTop: spacing['space-24'],
+  },
+  signOut: {
+    marginTop: spacing['space-8'],
   },
   partner: {
     flexDirection: 'row',

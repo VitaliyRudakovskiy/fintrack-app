@@ -11,6 +11,7 @@ import { useSession } from '@/api/session';
 import ReportScreen from '@/app/(tabs)/report';
 import ClosedGoalsScreen from '@/app/goals/closed';
 import { useSnackbar } from '@/components/ui/Snackbar';
+import { clearCreatedCategory } from '@/lib/createdCategory';
 import { getItem } from '@/lib/storage';
 import { pendingOperationKey, STORAGE_KEYS } from '@/lib/storageKeys';
 import { byRole, flatStyle, press } from '@/test-utils/render';
@@ -27,6 +28,10 @@ jest.mock('@/api/client', () => ({
   ...jest.requireActual('@/api/client'),
   request: (method: string, path: string, options?: Options) => mockRequest(method, path, options),
 }));
+jest.mock('@/lib/createdCategory', () => {
+  const actual = jest.requireActual('@/lib/createdCategory');
+  return { ...actual, clearCreatedCategory: jest.fn(actual.clearCreatedCategory) };
+});
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'aaaaaaaa-0000-4000-8000-000000000001' }));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 
@@ -34,7 +39,7 @@ const onSession = jest.fn<void, [ReturnType<typeof useSession>]>();
 
 const onSnackbar = jest.fn<void, [ReturnType<typeof useSnackbar>]>();
 
-/** Кнопки «Выйти» ещё нет: сеанс берётся с этого экрана. */
+/** Сеанс и сообщения берутся с этого экрана. */
 function ClosedGoals() {
   onSession(useSession());
   onSnackbar(useSnackbar());
@@ -346,14 +351,16 @@ describe('вход', () => {
   });
 });
 
-test('выход убирает сообщение вместе с его кнопкой', async () => {
+test('выход убирает сообщение вместе с его кнопкой и забывает новую категорию', async () => {
   await open('/goals/closed');
   const message = () => root.container.queryAll((node) => node.props.testID === 'snackbar')[0];
   await act(async () =>
     onSnackbar.mock.lastCall?.[0].show({ message: 'Записано', tone: 'success' }),
   );
   expect(message()).toBeDefined();
+  jest.mocked(clearCreatedCategory).mockClear();
   await act(async () => void onSession.mock.lastCall?.[0].signOut());
+  expect(clearCreatedCategory).toHaveBeenCalledTimes(1);
   // Уходит с анимацией, но нажать на него уже нельзя.
   const shown = message();
   expect(shown === undefined || flatStyle(shown).pointerEvents === 'none').toBe(true);

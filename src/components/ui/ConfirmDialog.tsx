@@ -19,7 +19,7 @@ const SCREEN_MARGIN = spacing['space-20'];
 type ConfirmDialogProps = {
   visible: boolean;
   title: string;
-  /** Абзацы разделены пустой строкой: "\n\n". */
+  /** Абзацы разделены пустой строкой: "\n\n". Пустой текст не рисуется. */
   message: string;
   confirmLabel: string;
   confirmVariant: 'danger' | 'primary';
@@ -143,9 +143,11 @@ function Dialog({
                 {title}
               </AppText>
             </View>
-            <AppText variant="bodyText" color="ink-2">
-              {message}
-            </AppText>
+            {message ? (
+              <AppText variant="bodyText" color="ink-2">
+                {message}
+              </AppText>
+            ) : null}
             {error ? <ErrorBanner message={error} /> : null}
           </ScrollView>
           <View style={styles.buttons}>

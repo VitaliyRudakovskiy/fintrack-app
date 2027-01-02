@@ -35,9 +35,13 @@ beforeEach(() => {
 });
 
 const setSession = (expired: boolean) =>
-  jest
-    .mocked(useSession)
-    .mockReturnValue({ status: 'signedOut', expired, signIn, signOut: jest.fn() });
+  jest.mocked(useSession).mockReturnValue({
+    status: 'signedOut',
+    expired,
+    signIn,
+    signOut: jest.fn(),
+    logoutAndSignOut: jest.fn(),
+  });
 
 const field = (container: TestInstance, label: string) =>
   container

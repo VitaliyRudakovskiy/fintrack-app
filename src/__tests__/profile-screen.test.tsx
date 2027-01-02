@@ -72,7 +72,7 @@ test.each([
   expect(salaryDatesLabel(days)).toBe(expected);
 });
 
-test('профиль, строки и второй человек; нажимаются только три строки', async () => {
+test('профиль, строки и второй человек; нажимаются все строки, кроме дней зарплаты', async () => {
   const { container } = await show();
   for (const text of [
     'Анна',
@@ -90,6 +90,7 @@ test('профиль, строки и второй человек; нажима�
     'Категории, 3',
     'Внести начальный остаток',
     'Тема, Как в системе',
+    'Выйти',
   ]);
   await press(button(container, 'Категории, 3'));
   await press(button(container, 'Внести начальный остаток'));
@@ -118,8 +119,8 @@ test('загрузка, ошибка профиля, «Повторить»', as
   await act(async () => slow.reject(failure));
   await wait(0);
   expect(sees(container, ERROR)).toBe(true);
-  // Тема не зависит от сервера.
-  expect(labels(container)).toEqual(['Назад', 'Повторить', 'Тема, Как в системе']);
+  // Тема и выход не зависят от сервера.
+  expect(labels(container)).toEqual(['Назад', 'Повторить', 'Тема, Как в системе', 'Выйти']);
 
   const again = deferred<Profile>();
   loadMe.mockReturnValueOnce(again.promise);

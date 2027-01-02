@@ -16,6 +16,7 @@ import { SessionProvider, useSession } from '@/api/session';
 import { PendingOperationGate } from '@/components/operation/PendingOperationGate';
 import { SnackbarProvider, useSnackbar } from '@/components/ui/Snackbar';
 import { setupAppFocus } from '@/lib/appFocus';
+import { clearCreatedCategory } from '@/lib/createdCategory';
 // Раньше роутера: после перезагрузки с открытой панелью её шаг истории надо убрать первым.
 import '@/lib/backSteps';
 import { FontsLoadedContext, fontMap } from '@/theme/fonts';
@@ -83,7 +84,7 @@ function RootNavigator() {
             Стоит до экранов: из нескольких StatusBar действует последний. */}
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <SnackbarProvider>
-          <HideMessagesOnSignOut />
+          <ForgetOnSignOut />
           <Stack screenOptions={{ headerShown: false, title: 'FinTrack' }}>
             {/* Новый маршрут добавлять внутрь Protected: вне его он открыт и без входа. */}
             <Stack.Protected guard={signedIn} redirectTo="(auth)">
@@ -116,12 +117,14 @@ function RootNavigator() {
   );
 }
 
-/** Сообщение стоит над навигацией и пережило бы выход вместе со своей кнопкой. */
-function HideMessagesOnSignOut() {
+/** Живёт над экранами и иначе досталось бы следующему человеку: сообщение и новая категория. */
+function ForgetOnSignOut() {
   const { status } = useSession();
   const { hide } = useSnackbar();
   useEffect(() => {
-    if (status === 'signedOut') hide();
+    if (status !== 'signedOut') return;
+    hide();
+    clearCreatedCategory();
   }, [status, hide]);
   return null;
 }
