@@ -1,7 +1,8 @@
 import { palettes, type ColorName, type ColorScheme, type HexColor } from './colors';
 
-const CATEGORY_NAMES = (Object.keys(palettes.light) as ColorName[]).filter((name) =>
-  name.startsWith('cat-'),
+/** income: цвет готовых категорий дохода. */
+const CATEGORY_NAMES = (Object.keys(palettes.light) as ColorName[]).filter(
+  (name) => name.startsWith('cat-') || name === 'income',
 );
 
 const isHex = (color: string): color is HexColor => color.startsWith('#');

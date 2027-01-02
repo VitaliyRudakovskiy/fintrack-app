@@ -105,7 +105,7 @@ describe('цвет категории', () => {
     expect(CATEGORIES).toHaveLength(8);
   });
 
-  test.each(CATEGORIES)('%s получает пару для текущей темы', (name) => {
+  test.each([...CATEGORIES, 'income'] as const)('%s получает пару для текущей темы', (name) => {
     const [light, dark] = DESIGN[name];
     expect(categoryColor(light, 'dark')).toBe(dark);
     expect(categoryColor(light.toLowerCase(), 'dark')).toBe(dark);

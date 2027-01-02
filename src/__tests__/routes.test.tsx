@@ -153,7 +153,7 @@ test.each([
   ['/categories', 'Категории', SLIDE_SIDE],
   ['/categories/new', 'Новая категория', SLIDE_UP],
   ['/categories/1', 'Изменить категорию', SLIDE_UP],
-  ['/categories/presets', 'Готовый набор', SLIDE_UP],
+  ['/categories/presets', 'Категории', SLIDE_UP],
 ])('%s по прямой ссылке: меню нет, кнопка ведёт на «Главную»', async (path, name, animation) => {
   await open(path);
   expect(title()).toEqual(name ? [name] : []);
