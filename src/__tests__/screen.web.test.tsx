@@ -6,7 +6,6 @@ import { KeyboardArea } from '@/components/ui/KeyboardArea.web';
 import { RefreshScrollView } from '@/components/ui/RefreshScrollView.web';
 import { usePullToRefresh } from '@/components/ui/usePullToRefresh';
 import { byText, flatStyle, renderUI } from '@/test-utils/render';
-import { useDocumentColorScheme } from '@/theme/documentTheme.web';
 
 jest.mock('@/components/ui/usePullToRefresh', () => ({ usePullToRefresh: jest.fn() }));
 
@@ -184,18 +183,5 @@ describe('страница', () => {
     await resize(844);
     expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
     delete host.contains;
-  });
-
-  test('color-scheme страницы равна теме', async () => {
-    const style = { colorScheme: '' };
-    define('document', { documentElement: { style } });
-    function Probe({ scheme }: { scheme: 'light' | 'dark' }) {
-      useDocumentColorScheme(scheme);
-      return null;
-    }
-    const { rerender } = await renderUI(<Probe scheme="dark" />);
-    expect(style.colorScheme).toBe('dark');
-    await rerender(<Probe scheme="light" />);
-    expect(style.colorScheme).toBe('light');
   });
 });

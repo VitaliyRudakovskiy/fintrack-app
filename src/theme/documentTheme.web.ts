@@ -1,10 +1,16 @@
 import { useLayoutEffect } from 'react';
 
-import type { ColorScheme } from './colors';
+import type { ThemeMode } from './ThemeProvider';
 
-/** Полосы прокрутки и другие части страницы, которые рисует сам браузер, берут цвет отсюда. */
-export function useDocumentColorScheme(scheme: ColorScheme): void {
+/**
+ * Фон страницы и цвет того, что рисует сам браузер, задают стили public/index.html по data-theme.
+ * До загрузки приложения атрибут ставит скрипт оттуда же, поэтому пока выбор не прочитан, он верен.
+ */
+export function useDocumentTheme(mode: ThemeMode, loaded: boolean): void {
   useLayoutEffect(() => {
-    document.documentElement.style.colorScheme = scheme;
-  }, [scheme]);
+    if (!loaded) return;
+    const { dataset } = document.documentElement;
+    if (mode === 'system') delete dataset.theme;
+    else dataset.theme = mode;
+  }, [mode, loaded]);
 }

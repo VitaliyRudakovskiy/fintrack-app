@@ -13,7 +13,7 @@ import { getItem, setItem } from '@/lib/storage';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 
 import { palettes, type ColorScheme, type Palette } from './colors';
-import { useDocumentColorScheme } from './documentTheme';
+import { useDocumentTheme } from './documentTheme';
 
 export type ThemeMode = 'system' | ColorScheme;
 
@@ -42,7 +42,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const deviceScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const scheme = mode === 'system' ? deviceScheme : mode;
 
-  useDocumentColorScheme(scheme);
+  useDocumentTheme(mode, loaded);
 
   useEffect(() => {
     let active = true;

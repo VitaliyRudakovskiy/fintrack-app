@@ -5,13 +5,13 @@ import { createRoot } from 'test-renderer';
 import { categoryColor } from '@/theme/category-color';
 import { palettes } from '@/theme/colors';
 import { radius, spacing } from '@/theme/layout';
-import { useDocumentColorScheme } from '@/theme/documentTheme';
+import { useDocumentTheme } from '@/theme/documentTheme';
 import { ThemeProvider, useTheme, type ThemeMode } from '@/theme/ThemeProvider';
 import { getItem, setItem } from '@/lib/storage';
 import type { ReadResult } from '@/lib/storageKeys';
 
 jest.mock('@/lib/storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
-jest.mock('@/theme/documentTheme', () => ({ useDocumentColorScheme: jest.fn() }));
+jest.mock('@/theme/documentTheme', () => ({ useDocumentTheme: jest.fn() }));
 
 // Значения выписаны из макета отдельно, чтобы опечатка в colors.ts роняла тест.
 const DESIGN: Record<string, [light: string, dark: string]> = {
@@ -178,13 +178,15 @@ describe('ThemeProvider', () => {
     expect(theme).toMatchObject({ mode: 'system', scheme: device });
   });
 
-  test('страница в вебе получает выбранную схему, а не схему устройства', async () => {
-    const pageScheme = () => jest.mocked(useDocumentColorScheme).mock.lastCall?.[0];
-    deviceScheme.mockReturnValue('dark');
+  test('страница в вебе узнаёт режим, когда он прочитан, и каждый новый выбор', async () => {
+    const page = jest.mocked(useDocumentTheme);
+    page.mockClear();
+    read.mockResolvedValue({ ok: true, value: 'dark' });
     await renderTheme();
-    expect(pageScheme()).toBe('dark');
+    expect(page.mock.calls[0]).toEqual(['system', false]);
+    expect(page.mock.lastCall).toEqual(['dark', true]);
     await act(async () => theme.setMode('light'));
-    expect(pageScheme()).toBe('light');
+    expect(page.mock.lastCall).toEqual(['light', true]);
   });
 
   test('без схемы устройства тема светлая', async () => {
