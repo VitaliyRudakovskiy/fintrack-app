@@ -20,6 +20,8 @@ const MARK_SIZE = 22;
 const MARKS = {
   on: { name: 'check-circle', color: 'primary', filled: true },
   off: { name: 'circle', color: 'ink-3', filled: false },
+  /** Не создалась. */
+  failed: { name: 'warning-circle', color: 'danger', filled: true },
 } as const;
 
 type PresetCardProps = {
@@ -40,15 +42,15 @@ export function PresetCard({
   return (
     <Pressable
       role="checkbox"
-      aria-checked={status === 'on'}
-      aria-label={name}
+      aria-checked={status !== 'off'}
+      aria-label={status === 'failed' ? `${name}, не создана` : name}
       disabled={disabled}
       onPress={onPress}
       {...(disabled ? undefined : spaceKeyProps(onPress))}
       style={({ pressed }) => [
         styles.card,
         wide ? WIDE : NARROW,
-        { backgroundColor: colors['surface-2'] },
+        { backgroundColor: colors[status === 'failed' ? 'danger-soft' : 'surface-2'] },
         pressed && styles.pressed,
       ]}
     >

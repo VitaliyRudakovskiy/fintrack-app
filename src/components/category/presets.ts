@@ -52,6 +52,43 @@ export const PICKED_AT_START: readonly string[] = PRESETS.filter(
 export const createLabel = (count: number) =>
   `Создать ${withWord(count, ['категорию', 'категории', 'категорий'])}`;
 
+const LEFT = [
+  'Остальную одну',
+  'Остальные две',
+  'Остальные три',
+  'Остальные четыре',
+  'Остальные пять',
+  'Остальные шесть',
+  'Остальные семь',
+  'Остальные восемь',
+  'Остальные девять',
+  'Остальные десять',
+];
+const FOR = [
+  'одной',
+  'двух',
+  'трёх',
+  'четырёх',
+  'пяти',
+  'шести',
+  'семи',
+  'восьми',
+  'девяти',
+  'десяти',
+];
+
+/** Что показать, если из запрошенных создались не все. */
+export function failureTexts(requested: number, failed: number) {
+  if (failed === requested) {
+    return { title: 'Не удалось создать категории', note: null, retry: 'Повторить' };
+  }
+  return {
+    title: `Создано ${requested - failed} из ${requested}`,
+    note: `${LEFT[failed - 1]} можно создать ещё раз.`,
+    retry: `Повторить для ${FOR[failed - 1]}`,
+  };
+}
+
 /**
  * Создаёт по одной и возвращает несозданные; null: сеанс закончился.
  * onReady получает null, если категория уже была.

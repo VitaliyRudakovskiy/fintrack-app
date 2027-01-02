@@ -8,8 +8,8 @@ import { ApiError, NoResponseError } from '@/api/client';
 import { renewSession } from '@/api/currentSession';
 import { queryKeys } from '@/api/keys';
 import CategoryPresetsScreen from '@/app/categories/presets';
-import { createLabel, PRESETS } from '@/components/category/presets';
-import { byRole, byText, press } from '@/test-utils/render';
+import { createLabel, failureTexts, PRESETS } from '@/components/category/presets';
+import { byRole, byText, flatStyle, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
 jest.mock('expo-router', () => ({
@@ -66,6 +66,10 @@ const checked = (container: TestInstance) => cards(container).filter(isChecked).
 const isDisabled = ({ props }: TestInstance) => props.accessibilityState?.disabled === true;
 const button = (container: TestInstance, label: string) =>
   byRole(container, 'button').find((node) => node.props.accessibilityLabel === label)!;
+const failed = (container: TestInstance) =>
+  cards(container)
+    .filter((node) => flatStyle(node).backgroundColor === '#F8E1DD')
+    .map(labelOf);
 const sent = () => create.mock.calls.map(([{ name }]) => name);
 async function tap(container: TestInstance, label: string) {
   await press(button(container, label));
@@ -80,6 +84,30 @@ test.each([
   [11, 'Создать 11 категорий'],
 ])('подпись кнопки для %i', (count, label) => {
   expect(createLabel(count)).toBe(label);
+});
+
+test.each([
+  [1, 'Остальную одну можно создать ещё раз.', 'Повторить для одной'],
+  [2, 'Остальные две можно создать ещё раз.', 'Повторить для двух'],
+  [5, 'Остальные пять можно создать ещё раз.', 'Повторить для пяти'],
+  [10, 'Остальные десять можно создать ещё раз.', 'Повторить для десяти'],
+])('не создались %i из 11', (count, note, retry) => {
+  expect(failureTexts(11, count)).toEqual({ title: `Создано ${11 - count} из 11`, note, retry });
+});
+
+test('ни одной: свой заголовок; тот же исход повтора объявляется снова', async () => {
+  create.mockRejectedValue(broken);
+  const { container } = await show();
+  await press(card(container, 'Кафе'));
+  await tap(container, 'Создать 8 категорий');
+  expect(sees(container, NONE)).toBe(true);
+  const [before] = byRole(container, 'alert');
+  expect(sent()).toHaveLength(8);
+  await tap(container, 'Повторить');
+  expect(sent()).toHaveLength(16);
+  expect(byRole(container, 'alert')[0]).not.toBe(before);
+  // Снятая до отправки так и не отмечена.
+  expect(isChecked(card(container, 'Кафе'))).toBe(false);
 });
 
 test('11 карточек, отмечены 9; создаются по порядку, светлым цветом, по одной', async () => {
@@ -169,9 +197,9 @@ test('двойное нажатие: по одному запросу; карт�
   expect(jest.mocked(usePreventRemove).mock.lastCall?.[0]).toBe(false);
 });
 
-test('отказ одной не мешает остальным; повтор создаёт только несозданные', async () => {
+test('создались не все: вид, повтор только несозданных, счёт от первого нажатия', async () => {
   create.mockImplementation(async (input) => {
-    if (input.name === 'Кафе') throw broken;
+    if (['Кафе', 'Зарплата'].includes(input.name)) throw broken;
     if (input.name === 'Досуг') throw conflict;
     return own(input.name, input.type);
   });
@@ -179,11 +207,30 @@ test('отказ одной не мешает остальным; повтор �
   load.mockReturnValue(new Promise(() => {}));
   await tap(container, 'Создать 9 категорий');
   expect(sent()).toEqual(PICKED);
-  expect(sees(container, NONE)).toBe(true);
+  const [title] = byRole(container, 'alert');
+  expect(byText(title, 'Создано 7 из 9')).toHaveLength(1);
+  expect(sees(container, 'Остальные две можно создать ещё раз.')).toBe(true);
+  expect(sees(container, 'Отметьте, что пригодится')).toBe(false);
+  expect(failed(container)).toEqual(['Кафе, не создана', 'Зарплата, не создана']);
+  expect(cards(container).every(isDisabled)).toBe(true);
+  expect(isDisabled(button(container, 'Закрыть'))).toBe(false);
   expect(router.back).not.toHaveBeenCalled();
-  create.mockClear().mockResolvedValue(own('Кафе'));
-  await tap(container, 'Повторить');
-  expect(sent()).toEqual(['Кафе']);
+
+  create.mockClear().mockRejectedValueOnce(conflict).mockRejectedValueOnce(broken);
+  await tap(container, 'Повторить для двух');
+  expect(sent()).toEqual(['Кафе', 'Зарплата']);
+  expect(sees(container, 'Создано 8 из 9')).toBe(true);
+  expect(sees(container, 'Остальную одну можно создать ещё раз.')).toBe(true);
+  expect(failed(container)).toEqual(['Зарплата, не создана']);
+
+  const last = deferred<Category>();
+  create.mockClear().mockReturnValue(last.promise);
+  await tap(container, 'Повторить для одной');
+  expect(sees(container, 'Создано 8 из 9')).toBe(true);
+  expect(isDisabled(button(container, 'Закрыть'))).toBe(true);
+  await act(async () => last.resolve(own('Зарплата', 'income')));
+  await wait(0);
+  expect(sent()).toEqual(['Зарплата']);
   expect(router.back).toHaveBeenCalledTimes(1);
 });
 
@@ -195,7 +242,8 @@ test.each(['network', 'timeout'] as const)('нет связи (%s): дальше
   load.mockReturnValue(new Promise(() => {}));
   await tap(container, 'Создать 9 категорий');
   expect(sent()).toEqual(['Продукты', 'Кафе']);
-  await tap(container, 'Повторить');
+  expect(sees(container, 'Создано 1 из 9')).toBe(true);
+  await tap(container, 'Повторить для восьми');
   expect(sent().slice(2)).toEqual(PICKED.slice(1));
 });
 

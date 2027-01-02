@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import type { Category } from '@/api/categories';
 import { invalidateAfter } from '@/api/invalidate';
@@ -16,6 +16,7 @@ import { PresetCard } from './PresetCard';
 import {
   createLabel,
   createPresets,
+  failureTexts,
   PICKED_AT_START,
   presetKey,
   PRESETS,
@@ -28,6 +29,8 @@ const SECTIONS = [
   { type: 'income', title: 'Доходы' },
 ] as const;
 
+type Attempt = { number: number; requested: number; failed: readonly Preset[] };
+
 type PresetsFormProps = { title: string; categories: readonly Category[] };
 
 /** Выбор готовых категорий. Те, что уже есть, отмечены и второй раз не создаются. */
@@ -36,7 +39,9 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set(PICKED_AT_START));
   /** Создана или уже была: список на экране об этом ещё не знает. */
   const [ready, setReady] = useState<ReadonlySet<string>>(new Set());
-  const [status, setStatus] = useState<'idle' | 'sending' | 'failed' | 'done'>('idle');
+  const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle');
+  /** Создались не все: выбор больше не меняется, повторяются только failed. */
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
   // Второе нажатие может прийти раньше перерисовки.
   const running = useRef(false);
 
@@ -45,13 +50,15 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
   useLeaveWhen(status === 'done', goBackOrHome);
 
   const existing = new Set([...categories.map(presetKey), ...ready]);
-  const requested = PRESETS.filter((preset) => {
-    const key = presetKey(preset);
-    return picked.has(key) && !existing.has(key);
-  });
+  const toCreate =
+    attempt?.failed ??
+    PRESETS.filter((preset) => {
+      const key = presetKey(preset);
+      return picked.has(key) && !existing.has(key);
+    });
+  const failedKeys = new Set(attempt?.failed.map(presetKey));
 
   const toggle = (key: string) => {
-    setStatus('idle');
     setPicked((previous) => {
       const next = new Set(previous);
       if (!next.delete(key)) next.add(key);
@@ -63,7 +70,7 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
     if (running.current) return;
     running.current = true;
     setStatus('sending');
-    const failed = await createPresets(requested, (preset: Preset, category) => {
+    const failed = await createPresets(toCreate, (preset: Preset, category) => {
       setReady((previous) => new Set(previous).add(presetKey(preset)));
       if (!category) return;
       queryClient.setQueryData<Category[]>(
@@ -78,26 +85,42 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
       return;
     }
     void invalidateAfter('category', queryClient);
-    setStatus(failed.length > 0 ? 'failed' : 'done');
+    setStatus(failed.length > 0 ? 'idle' : 'done');
+    setAttempt(
+      failed.length > 0
+        ? {
+            number: (attempt?.number ?? 0) + 1,
+            requested: attempt?.requested ?? toCreate.length,
+            failed,
+          }
+        : null,
+    );
   };
 
-  const failed = status === 'failed';
+  const texts = attempt && failureTexts(attempt.requested, attempt.failed.length);
   return (
     <FormScreen
       title={title}
       busy={busy}
-      error={failed ? { message: 'Не удалось создать категории' } : null}
-      submitLabel={failed ? 'Повторить' : createLabel(requested.length)}
-      submitDisabled={requested.length === 0}
+      error={null}
+      submitLabel={texts?.retry ?? createLabel(toCreate.length)}
+      submitDisabled={toCreate.length === 0}
       onSubmit={() => void create()}
     >
       <View style={styles.intro}>
-        <AppText variant="title" accessibilityRole="header">
-          Отметьте, что пригодится
-        </AppText>
-        <AppText variant="bodyText" color="ink-2">
-          Мы создадим отмеченные категории. Потом их можно изменить и добавить свои.
-        </AppText>
+        {texts ? (
+          // key: после повтора текст может быть тем же, а сказать его надо снова.
+          <Failure key={attempt.number} {...texts} />
+        ) : (
+          <>
+            <AppText variant="title" accessibilityRole="header">
+              Отметьте, что пригодится
+            </AppText>
+            <AppText variant="bodyText" color="ink-2">
+              Мы создадим отмеченные категории. Потом их можно изменить и добавить свои.
+            </AppText>
+          </>
+        )}
       </View>
       {SECTIONS.map((section) => (
         <View key={section.type} style={styles.section}>
@@ -108,12 +131,13 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
             {PRESETS.filter(({ type }) => type === section.type).map((preset) => {
               const key = presetKey(preset);
               const exists = existing.has(key);
+              const failed = failedKeys.has(key) && !ready.has(key);
               return (
                 <View key={key} style={styles.cell}>
                   <PresetCard
                     preset={preset}
-                    status={exists || picked.has(key) ? 'on' : 'off'}
-                    disabled={exists || busy}
+                    status={failed ? 'failed' : exists || picked.has(key) ? 'on' : 'off'}
+                    disabled={exists || busy || attempt !== null}
                     onPress={() => toggle(key)}
                   />
                 </View>
@@ -123,6 +147,27 @@ export function PresetsForm({ title, categories }: PresetsFormProps) {
         </View>
       ))}
     </FormScreen>
+  );
+}
+
+function Failure({ title, note }: { title: string; note: string | null }) {
+  // В вебе вызов пустой: там текст объявляет role="alert".
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(title);
+  }, [title]);
+  return (
+    <>
+      <View role="alert">
+        <AppText variant="title" accessibilityRole="header">
+          {title}
+        </AppText>
+      </View>
+      {note ? (
+        <AppText variant="bodyText" color="ink-2">
+          {note}
+        </AppText>
+      ) : null}
+    </>
   );
 }
 
