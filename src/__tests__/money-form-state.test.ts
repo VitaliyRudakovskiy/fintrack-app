@@ -1,6 +1,7 @@
 import { ApiError } from '@/api/client';
 import { NotSentError, type MoneyState, type NotSentReason } from '@/api/useMoneyMutation';
 import { moneyBanner } from '@/components/operation/moneyFormState';
+import type { MoneyKind } from '@/lib/pendingOperation';
 
 const state = (status: MoneyState['status'], error: Error | null = null): MoneyState => ({
   status,
@@ -14,43 +15,46 @@ const conflict = new ApiError(409, 'idempotency_conflict');
 const notSent = (...args: ConstructorParameters<typeof NotSentError>) =>
   state('failed', new NotSentError(...args));
 
-const NO_RESPONSE = {
-  text: 'Нет ответа. Повтор не спишет деньги дважды.',
+const noResponse = (kind: MoneyKind) => ({
+  text: `Нет ответа. Повтор не ${kind === 'openingBalance' ? 'внесёт' : 'спишет'} деньги дважды.`,
   action: { label: 'Повторить', kind: 'retry' },
-};
+});
 
-describe.each(['transaction', 'savingsSpend', 'savingsDeposit', 'goalDeposit'] as const)(
-  '%s',
-  (kind) => {
-    test.each([IDLE, state('sending'), state('done')])('$status: полосы нет', (current) => {
-      expect(moneyBanner(kind, current)).toBeNull();
-      // Прежний отказ не висит, пока идёт новая отправка.
-      if (current.status !== 'idle') expect(moneyBanner(kind, current, refusal)).toBeNull();
-    });
+describe.each([
+  'transaction',
+  'savingsSpend',
+  'savingsDeposit',
+  'goalDeposit',
+  'openingBalance',
+] as const)('%s', (kind) => {
+  test.each([IDLE, state('sending'), state('done')])('$status: полосы нет', (current) => {
+    expect(moneyBanner(kind, current)).toBeNull();
+    // Прежний отказ не висит, пока идёт новая отправка.
+    if (current.status !== 'idle') expect(moneyBanner(kind, current, refusal)).toBeNull();
+  });
 
-    test.each([null, new Error('нет сети'), new ApiError(500, 'internal')])(
-      'исход неизвестен (%s): безопасный повтор',
-      (error) => {
-        expect(moneyBanner(kind, state('noResponse', error))).toEqual(NO_RESPONSE);
-        expect(moneyBanner(kind, state('noResponse', error), refusal)).toEqual(NO_RESPONSE);
-      },
-    );
+  test.each([null, new Error('нет сети'), new ApiError(500, 'internal')])(
+    'исход неизвестен (%s): безопасный повтор',
+    (error) => {
+      expect(moneyBanner(kind, state('noResponse', error))).toEqual(noResponse(kind));
+      expect(moneyBanner(kind, state('noResponse', error), refusal)).toEqual(noResponse(kind));
+    },
+  );
 
-    test('отказ виден, пока экран его помнит', () => {
-      expect(moneyBanner(kind, refusal)).toBeNull();
-      expect(moneyBanner(kind, refusal, refusal)).not.toBeNull();
-    });
+  test('отказ виден, пока экран его помнит', () => {
+    expect(moneyBanner(kind, refusal)).toBeNull();
+    expect(moneyBanner(kind, refusal, refusal)).not.toBeNull();
+  });
 
-    test.each(['noProfile', 'busy', 'storage', 'key', 'invalid'] as const)(
-      'не отправлено (%s)',
-      (reason) => {
-        expect(moneyBanner(kind, IDLE, notSent(reason))).toEqual({
-          text: 'Операция не отправлена. Попробуйте ещё раз',
-        });
-      },
-    );
-  },
-);
+  test.each(['noProfile', 'busy', 'storage', 'key', 'invalid'] as const)(
+    'не отправлено (%s)',
+    (reason) => {
+      expect(moneyBanner(kind, IDLE, notSent(reason))).toEqual({
+        text: 'Операция не отправлена. Попробуйте ещё раз',
+      });
+    },
+  );
+});
 
 test.each([
   ['transaction', 'Не удалось записать. Проверьте данные'],

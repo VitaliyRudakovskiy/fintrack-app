@@ -2,8 +2,6 @@ import { ApiError } from '@/api/client';
 import { NotSentError, type MoneyState } from '@/api/useMoneyMutation';
 import type { MoneyKind } from '@/lib/pendingOperation';
 
-export type FormKind = Exclude<MoneyKind, 'openingBalance'>;
-
 /** retry: отправить ещё раз; leave: забыть операцию и проверить список; open: другая форма. */
 type BannerAction =
   | { label: string; kind: 'retry' }
@@ -19,6 +17,7 @@ export type MoneyBanner = { text: string; action?: BannerAction } | null;
 
 /** На экране 360 рядом с действием у полосы должно быть не больше двух строк. */
 export const NO_RESPONSE = 'Нет ответа. Повтор не спишет деньги дважды.';
+export const OPENING_NO_RESPONSE = 'Нет ответа. Повтор не внесёт деньги дважды.';
 
 /** Коротко, чтобы полоса не выросла. Что откроется, называет spoken. */
 const OPEN = 'Открыть';
@@ -45,12 +44,20 @@ const DEPOSIT = {
   leave: 'Открыть накопления',
 } as const;
 
+const OPENING = {
+  refused: 'Не удалось внести остаток. Проверьте данные',
+  recorded: 'Вероятно, остаток внесён. Проверьте баланс',
+  expired: 'Повторить уже нельзя. Проверьте баланс',
+  leave: 'Проверить баланс',
+} as const;
+
 const TEXTS = {
   transaction: OPERATION,
   savingsSpend: OPERATION,
   savingsDeposit: DEPOSIT,
   goalDeposit: DEPOSIT,
-} as const satisfies Record<FormKind, Record<string, string>>;
+  openingBalance: OPENING,
+} as const satisfies Record<MoneyKind, Record<string, string>>;
 
 /** Незавершённая операция, которую надо завершить раньше этой. */
 const PENDING = {
@@ -90,7 +97,7 @@ export function refusedGoal(error: Error | null): LostGoal | null {
 
 /** Полоса ошибки в форме. lastResult: чем кончилась последняя попытка, пока ввод не менялся. */
 export function moneyBanner(
-  kind: FormKind,
+  kind: MoneyKind,
   { status, error }: MoneyState,
   lastResult?: MoneyState,
 ): MoneyBanner {
@@ -106,7 +113,7 @@ export function moneyBanner(
       return { text: texts.recorded, action: leave };
     }
     return {
-      text: NO_RESPONSE,
+      text: kind === 'openingBalance' ? OPENING_NO_RESPONSE : NO_RESPONSE,
       action: { label: 'Повторить', kind: 'retry' },
     };
   }

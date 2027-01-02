@@ -5,18 +5,19 @@ import { invalidateAfter } from '@/api/invalidate';
 import { useMoneyMutation, type MoneyState } from '@/api/useMoneyMutation';
 import { useSnackbar } from '@/components/ui/Snackbar';
 import { goBackOrHome } from '@/lib/navigation';
-import type { MoneyInput } from '@/lib/pendingOperation';
+import type { MoneyInput, MoneyKind } from '@/lib/pendingOperation';
 import type { PendingOperation } from '@/lib/pendingOperationStorage';
 
-import { moneyBanner, type FormKind, type MoneyBanner } from './moneyFormState';
+import { moneyBanner, type MoneyBanner } from './moneyFormState';
 import { useBlockClose } from './useBlockClose';
 
 /** Где проверить, записана ли операция. history: пополнения копилки или цели, а не накопления. */
-function whereToCheck(kind: FormKind, operation: PendingOperation | null, history: boolean): Href {
+function whereToCheck(kind: MoneyKind, operation: PendingOperation | null, history: boolean): Href {
   if (kind === 'transaction' || kind === 'savingsSpend') {
     const date = operation && 'date' in operation.body ? operation.body.date : null;
     return date ? { pathname: '/operations', params: { reveal: date } } : '/operations';
   }
+  if (kind === 'openingBalance') return '/';
   if (!history || !operation) return '/savings';
   return operation.kind === 'goalDeposit'
     ? `/goals/${operation.goalId}/deposits`
@@ -24,7 +25,7 @@ function whereToCheck(kind: FormKind, operation: PendingOperation | null, histor
 }
 
 /** Отправка денежной формы: блокировка, полоса ошибки и закрытие после успеха. */
-export function useMoneyForm<K extends FormKind>(
+export function useMoneyForm<K extends MoneyKind>(
   kind: K,
   profileId: number | null,
   /** Форму закрывают, а исход операции неизвестен. Без него она закрывается сразу. */
