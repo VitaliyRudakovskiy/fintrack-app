@@ -1,7 +1,7 @@
 import { AccessibilityInfo } from 'react-native';
 
 import { LoadError } from '@/components/ui/LoadError';
-import { byRole, byText, press, renderUI } from '@/test-utils/render';
+import { byRole, byText, flatStyle, press, renderUI } from '@/test-utils/render';
 
 const announce = jest.mocked(AccessibilityInfo.announceForAccessibility);
 const onRetry = jest.fn();
@@ -35,4 +35,15 @@ describe.each(['screen', 'inline'] as const)('%s', (variant) => {
     expect(button.props.accessibilityState).toMatchObject({ disabled: true });
     expect(button.props.onStartShouldSetResponder()).toBe(true);
   });
+});
+
+test.each([
+  ['surface', '#14211D', '#1B4D3E'],
+  ['goal', '#11293E', '#11293E'],
+] as const)('на слое %s текст и кнопка его цветов', async (tone, text, action) => {
+  const { container } = await renderUI(
+    <LoadError variant="screen" tone={tone} onRetry={onRetry} />,
+  );
+  const color = (what: string) => flatStyle(byText(container, what)[0]).color;
+  expect([color('Не удалось загрузить'), color('Повторить')]).toEqual([text, action]);
 });

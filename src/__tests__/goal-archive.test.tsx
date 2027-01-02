@@ -2,6 +2,7 @@ import { act, useEffect as mockUseEffect } from 'react';
 import type { TestInstance } from 'test-renderer';
 
 import { ApiError, NoResponseError } from '@/api/client';
+import { renewSession } from '@/api/currentSession';
 import { archiveGoal, getGoal, type Goal } from '@/api/goals';
 import { invalidateAfter } from '@/api/invalidate';
 import { queryKeys } from '@/api/keys';
@@ -58,6 +59,7 @@ const SUM = '1\u00A0240,00';
 const NEW_SUM = '1\u00A0500,00';
 const NO_ANSWER = 'Нет ответа. Проверьте цель, прежде чем повторять';
 const FAILED = 'Не удалось закрыть цель. Попробуйте ещё раз';
+const CHANGED = 'Сумма изменилась. Проверьте её и подтвердите ещё раз';
 const ALREADY = { tone: 'error', message: 'Цель уже закрыта' };
 const changed = new ApiError(409, 'goal_changed');
 const conflict = new ApiError(409, 'conflict');
@@ -121,6 +123,7 @@ test('пополнили при открытом окне: цель не зак�
   await confirm(container);
   expect(sees(container, text(NEW_SUM))).toBe(true);
   expect(sees(container, text(SUM))).toBe(false);
+  expect(sees(container, CHANGED)).toBe(true);
   expect(client.getQueryData(queryKeys.goals.detail(7))).toEqual(MORE);
   await wait(60_000);
   expect(archive).toHaveBeenCalledTimes(1);
@@ -252,4 +255,39 @@ test('цель закрылась в фоне: окна больше нет', as
   await act(async () => void client.setQueryData(queryKeys.goals.detail(7), ARCHIVED));
   await wait(0);
   expect(sees(container, TITLE)).toBe(false);
+});
+
+test('сеанс сменился, пока закрывали: чужой кэш не тронут, сообщений нет', async () => {
+  const { container, client } = await ask();
+  const reply = deferred<Goal>();
+  archive.mockReturnValue(reply.promise);
+  await confirm(container);
+  renewSession();
+  await act(async () => reply.resolve(ARCHIVED));
+  await wait(0);
+  expect(client.getQueryData(queryKeys.goals.detail(7))).toEqual(GOAL);
+  expect(invalidateAfter).not.toHaveBeenCalled();
+  expect(mockShow).not.toHaveBeenCalled();
+  await confirm(container);
+  expect(archive).toHaveBeenCalledTimes(1);
+});
+
+test('401: ни ошибки, ни обновления: дальше решает вход', async () => {
+  const { container } = await ask();
+  archive.mockRejectedValue(new ApiError(401, 'unauthorized'));
+  await confirm(container);
+  expect(sees(container, FAILED) || sees(container, NO_ANSWER)).toBe(false);
+  expect(invalidateAfter).not.toHaveBeenCalled();
+  expect(mockShow).not.toHaveBeenCalled();
+});
+
+test('чтение, начатое до закрытия, не возвращает прежнюю цель', async () => {
+  const { container, client } = await ask();
+  const old = deferred<Goal>();
+  load.mockReturnValue(old.promise);
+  await act(async () => void client.refetchQueries({ queryKey: queryKeys.goals.detail(7) }));
+  await confirm(container);
+  await act(async () => old.resolve(GOAL));
+  await wait(0);
+  expect(client.getQueryData(queryKeys.goals.detail(7))).toEqual(ARCHIVED);
 });

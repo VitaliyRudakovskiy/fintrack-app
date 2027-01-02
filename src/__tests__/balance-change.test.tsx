@@ -103,7 +103,7 @@ describe.each(['inline', 'layer'] as const)('%s', (variant) => {
     expect(label.props.numberOfLines).toBe(1);
     const labelBox = flatStyle(label.parent!);
     expect(labelBox).toMatchObject(
-      variant === 'inline' ? { flexShrink: 1, minWidth: 32 } : { flexBasis: 0, minWidth: 48 },
+      variant === 'inline' ? { flexShrink: 1, minWidth: 32 } : { flexBasis: 0, minWidth: 92 },
     );
     const group = byText(container, '1\u00A0241,80')[0].parent!.parent!;
     expect(flatStyle(group)).toMatchObject({

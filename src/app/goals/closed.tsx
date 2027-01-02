@@ -36,7 +36,7 @@ export default function ClosedGoalsScreen() {
     <Screen topColor="goal" background="goal" scroll refreshing={refreshing} onRefresh={onRefresh}>
       <ScreenHeader title="Закрытые цели" color="on-goal" />
       {!goals && failed ? (
-        <LoadError variant="screen" retrying={retrying} onRetry={retry} />
+        <LoadError variant="screen" tone="goal" retrying={retrying} onRetry={retry} />
       ) : (
         <View style={styles.content}>
           {failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : null}

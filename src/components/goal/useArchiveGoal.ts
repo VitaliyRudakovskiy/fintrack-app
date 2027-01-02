@@ -14,6 +14,7 @@ import { formatMoney } from '@/lib/money';
 const ERRORS = {
   noResponse: 'Нет ответа. Проверьте цель, прежде чем повторять',
   failed: 'Не удалось закрыть цель. Попробуйте ещё раз',
+  changed: 'Сумма изменилась. Проверьте её и подтвердите ещё раз',
 } as const;
 
 function messageOf({ current_cents: cents }: Goal): string {
@@ -64,6 +65,7 @@ export function useArchiveGoal(id: number, readFresh: ReadFresh<Goal>) {
 
     if (outcome.status === 'changed') {
       setShown(outcome.goal);
+      setError(ERRORS.changed);
     } else if (outcome.status === 'failed' || outcome.status === 'noResponse') {
       setError(ERRORS[outcome.status]);
     } else {

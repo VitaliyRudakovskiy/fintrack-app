@@ -5,7 +5,7 @@ import type { TestInstance } from 'test-renderer';
 import { getGoals, type Goal } from '@/api/goals';
 import ClosedGoalsScreen from '@/app/goals/closed';
 import { closedGoals } from '@/lib/goals';
-import { byRole, byText, press } from '@/test-utils/render';
+import { byRole, byText, flatStyle, press } from '@/test-utils/render';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
 jest.mock('expo-router', () => ({
@@ -84,6 +84,8 @@ test('загрузка, ошибка, повтор', async () => {
   await wait(0);
   expect(byRole(container, 'progressbar')).toHaveLength(0);
   expect(sees(container, ERROR)).toBe(true);
+  // Экран целиком цвета целей, и текст на нём свой.
+  expect(flatStyle(byText(container, ERROR)[0]).color).toBe('#11293E');
   expect(sees(container, EMPTY)).toBe(false);
   await press(byRole(container, 'button').at(-1)!);
   await wait(0);

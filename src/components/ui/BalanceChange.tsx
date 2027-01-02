@@ -163,11 +163,11 @@ const styles = StyleSheet.create({
   layerGap: {
     columnGap: 10,
   },
-  // Нулевая основа: суммы уходят на вторую строку, только когда подписи не хватает и 48.
+  // Нулевая основа: суммы уходят на вторую строку, только когда не помещается «Мой баланс».
   layerLabel: {
     flexBasis: 0,
     flexGrow: 1,
-    minWidth: 48,
+    minWidth: 92,
   },
   layerAmounts: {
     maxWidth: '100%',

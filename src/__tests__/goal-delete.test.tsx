@@ -3,6 +3,7 @@ import { act, useEffect as mockUseEffect } from 'react';
 import type { TestInstance } from 'test-renderer';
 
 import { ApiError, NoResponseError } from '@/api/client';
+import { renewSession } from '@/api/currentSession';
 import { deleteGoal, getGoal, type Goal } from '@/api/goals';
 import { invalidateAfter } from '@/api/invalidate';
 import { queryKeys } from '@/api/keys';
@@ -198,4 +199,38 @@ test('«Закрыть» и «Удалить» подряд: одно чтени
   expect(sees(container, 'Закрыть цель «Велопоход»?')).toBe(true);
   expect(sees(container, TITLE)).toBe(false);
   expect(mockShow).not.toHaveBeenCalled();
+});
+
+test('409: цель на экране устарела, данные обновляются', async () => {
+  const { container } = await ask();
+  remove.mockRejectedValue(new ApiError(409, 'conflict'));
+  await tap(container, ROW);
+  expect(jest.mocked(invalidateAfter).mock.calls).toEqual([['goal']]);
+});
+
+test.each([
+  ['удалена', async () => {}],
+  ['отказ', async () => Promise.reject(new ApiError(409, 'conflict'))],
+])('сеанс сменился, пока удаляли (%s): ни перехода, ни обновления', async (_name, answer) => {
+  const { container } = await ask();
+  const reply = deferred<void>();
+  remove.mockReturnValue(reply.promise.then(answer));
+  await tap(container, ROW);
+  renewSession();
+  await act(async () => reply.resolve());
+  await wait(0);
+  expect(leave).not.toHaveBeenCalled();
+  expect(invalidateAfter).not.toHaveBeenCalled();
+  expect(sees(container, REFUSED)).toBe(false);
+  await tap(container, ROW);
+  expect(remove).toHaveBeenCalledTimes(1);
+});
+
+test('401: ни ошибки, ни перехода: дальше решает вход', async () => {
+  const { container } = await ask();
+  remove.mockRejectedValue(new ApiError(401, 'unauthorized'));
+  await tap(container, ROW);
+  expect(sees(container, FAILED)).toBe(false);
+  expect(leave).not.toHaveBeenCalled();
+  expect(invalidateAfter).not.toHaveBeenCalled();
 });

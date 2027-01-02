@@ -3,6 +3,7 @@ import type { ScrollView } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import { ApiError } from '@/api/client';
+import { renewSession } from '@/api/currentSession';
 import type { Deposit } from '@/api/deposits';
 import { cancelGoalDeposit, getGoal, getGoalDeposits, type Goal } from '@/api/goals';
 import { invalidateAfter } from '@/api/invalidate';
@@ -319,4 +320,33 @@ test('подсказки нет у пустого списка и пока ес�
   const long = await showSavings();
   expect(sees(long.container, 'Вы')).toBe(true);
   expect(sees(long.container, HINT)).toBe(false);
+});
+
+test.each([
+  ['отменено', async () => {}],
+  ['не отменилось', async () => Promise.reject(offline)],
+])('сеанс сменился, пока отменяли (%s): тихо, повторно не уходит', async (_name, answer) => {
+  const { container } = await showGoal();
+  await tap(container, 'Вы');
+  const reply = deferred<void>();
+  cancelGoal.mockReturnValue(reply.promise.then(answer));
+  await tap(container, 'Отменить пополнение');
+  renewSession();
+  await act(async () => reply.resolve());
+  await wait(0);
+  expect(mockShow).not.toHaveBeenCalled();
+  expect(invalidateAfter).not.toHaveBeenCalled();
+  expect(sees(container, FAILED)).toBe(false);
+  await tap(container, 'Отменить пополнение');
+  expect(cancelGoal).toHaveBeenCalledTimes(1);
+});
+
+test('401: ни ошибки, ни обновления: дальше решает вход', async () => {
+  const { container } = await showGoal();
+  await tap(container, 'Вы');
+  cancelGoal.mockRejectedValue(new ApiError(401, 'unauthorized'));
+  await tap(container, 'Отменить пополнение');
+  expect(sees(container, FAILED)).toBe(false);
+  expect(mockShow).not.toHaveBeenCalled();
+  expect(invalidateAfter).not.toHaveBeenCalled();
 });
