@@ -101,9 +101,36 @@ test.each([null, '', 'red', '#FFF', '#12345G'])('значение %j: ничег
   expect(selected(container)).toEqual([]);
 });
 
-test('восемь в ряд, высота нажатия 44', async () => {
-  const { container } = await renderUI(picker());
-  const style = flatStyle(swatches(container)[0]);
-  expect(style.height).toBe(44);
-  expect(Math.floor(100 / parseFloat(style.width))).toBe(8);
+/** Сколько ячеек встаёт в каждый ряд и какой они ширины, когда ряд растянут до краёв. */
+function layout(container: TestInstance, width: number) {
+  const rows: number[][] = [];
+  let free = 0;
+  for (const node of swatches(container)) {
+    const style = flatStyle(node);
+    expect(style).toMatchObject({ height: 44, flexGrow: 1 });
+    expect(style.width).toMatch(/^[\d.]+%$/);
+    const cell = (width * parseFloat(style.width)) / 100;
+    if (cell > free) {
+      rows.push([]);
+      free = width;
+    }
+    rows.at(-1)!.push(cell);
+    free -= cell;
+  }
+  return rows.map((row) => ({ count: row.length, cell: width / row.length }));
+}
+
+// Экраны 360 и 390 без полей по 20.
+test.each([320, 350])('ширина %i: два ряда, нажатие не меньше 44 на 44', async (width) => {
+  const { container, rerender } = await renderUI(picker());
+  expect(flatStyle(swatches(container)[0].parent!)).toMatchObject({
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  });
+  const eight = layout(container, width);
+  expect(eight.map(({ count }) => count)).toEqual([4, 4]);
+  await rerender(picker({ initial: '#C2553A' }));
+  const nine = layout(container, width);
+  expect(nine.map(({ count }) => count)).toEqual([5, 4]);
+  for (const { cell } of [...eight, ...nine]) expect(cell).toBeGreaterThanOrEqual(44);
 });

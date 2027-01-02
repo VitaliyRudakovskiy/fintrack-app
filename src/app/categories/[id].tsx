@@ -23,7 +23,7 @@ import { radius, spacing } from '@/theme/layout';
 
 const TITLE = 'Изменить категорию';
 /** Тип, название, значки и цвета. */
-const BLOCKS = [48, 54, 160, 48];
+const BLOCKS = [48, 54, 160, 96];
 
 export default function EditCategoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

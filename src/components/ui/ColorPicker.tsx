@@ -3,15 +3,15 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { selectionProps } from '@/lib/a11y';
 import { categoryColor } from '@/theme/category-color';
 import { palettes, type ColorName } from '@/theme/colors';
-import { opacity, touchTarget } from '@/theme/layout';
+import { opacity, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const DOT = 34;
 const RING = 40;
 const RING_WIDTH = 2.5;
 const SELECTED_DOT = 26;
-// Чуть меньше восьмой части: из-за округления восьмая ячейка ушла бы на новый ряд.
-const CELL_WIDTH = '12.49%';
+/** Первый ряд, если добавлен «Текущий цвет»; остальные ряды по четыре. */
+const FIRST_ROW_WITH_OWN = 5;
 
 const NAMES = {
   'cat-food': 'Зелёный',
@@ -53,26 +53,32 @@ export function ColorPicker({ value, initial = null, onChange }: ColorPickerProp
 
   return (
     <View style={styles.row}>
-      {[...(own ? [{ hex: own, name: 'Текущий цвет' }] : []), ...SWATCHES].map(({ hex, name }) => {
-        const selected = current !== null && same(hex, current);
-        const color = categoryColor(hex, scheme);
-        return (
-          <Pressable
-            key={hex}
-            accessibilityRole="button"
-            aria-label={name}
-            {...selectionProps(selected)}
-            onPress={() => onChange(hex)}
-            style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
-          >
-            <View style={[styles.ring, selected && { borderColor: color }]}>
-              <View
-                style={[selected ? styles.selectedDot : styles.dot, { backgroundColor: color }]}
-              />
-            </View>
-          </Pressable>
-        );
-      })}
+      {[...(own ? [{ hex: own, name: 'Текущий цвет' }] : []), ...SWATCHES].map(
+        ({ hex, name }, index) => {
+          const selected = current !== null && same(hex, current);
+          const color = categoryColor(hex, scheme);
+          return (
+            <Pressable
+              key={hex}
+              accessibilityRole="button"
+              aria-label={name}
+              {...selectionProps(selected)}
+              onPress={() => onChange(hex)}
+              style={({ pressed }) => [
+                styles.cell,
+                own && index < FIRST_ROW_WITH_OWN ? styles.fifth : styles.quarter,
+                pressed && styles.pressed,
+              ]}
+            >
+              <View style={[styles.ring, selected && { borderColor: color }]}>
+                <View
+                  style={[selected ? styles.selectedDot : styles.dot, { backgroundColor: color }]}
+                />
+              </View>
+            </Pressable>
+          );
+        },
+      )}
     </View>
   );
 }
@@ -81,12 +87,21 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    rowGap: spacing['space-8'],
   },
   cell: {
-    width: CELL_WIDTH,
+    flexGrow: 1,
     height: touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // Чуть меньше своей доли: из-за округления последняя ячейка ушла бы на новый ряд.
+  // Остаток ряда ячейки делят поровну.
+  quarter: {
+    width: '24.9%',
+  },
+  fifth: {
+    width: '19.9%',
   },
   pressed: {
     opacity: opacity.pressed,
