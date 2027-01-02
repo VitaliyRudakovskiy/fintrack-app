@@ -3,10 +3,10 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import type { Category, CategoryInput } from '@/api/categories';
-import { ApiError } from '@/api/client';
 import { invalidateAfter } from '@/api/invalidate';
 import { FormScreen } from '@/components/form/FormScreen';
 import { useFormSubmit } from '@/components/form/useFormSubmit';
+import { useLeaveWhen } from '@/components/form/useLeaveWhen';
 import { useRestoreFocus } from '@/components/form/useRestoreFocus';
 import { AppText } from '@/components/ui/AppText';
 import { ColorPicker } from '@/components/ui/ColorPicker';
@@ -19,6 +19,8 @@ import { palettes } from '@/theme/colors';
 import { radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { isConflict, TypeLockedError } from './saveCategory';
+
 const NAME_MAX = 40;
 const SAMPLE = 54;
 const SAMPLE_GAP = 10;
@@ -29,12 +31,23 @@ const TYPES = [
 /** Портфель, ноутбук и возврат нужны только доходам. */
 const ICONS = { expense: categoryIconNames.slice(0, 18), income: categoryIconNames };
 
+const sameColor = (a: string | null, b: string | null) => a?.toUpperCase() === b?.toUpperCase();
+const sameCategory = (a: CategoryInput, b: CategoryInput) =>
+  a.name.trim() === b.name.trim() &&
+  a.type === b.type &&
+  a.icon === b.icon &&
+  sameColor(a.color, b.color);
+
 type CategoryFormProps = {
   title: string;
   submitLabel: string;
+  /** Без изменений отправлять нечего. */
   initial: CategoryInput;
   failedText: string;
   unknownText: string;
+  /** Категории больше нет: когда экран можно закрыть, вызывается onGone. */
+  gone?: boolean;
+  onGone?: () => void;
   onSubmit: (input: CategoryInput) => Promise<Category>;
   /** Экран уже можно закрыть. */
   onSaved: (category: Category) => void;
@@ -47,20 +60,29 @@ export function CategoryForm({
   initial,
   failedText,
   unknownText,
+  gone = false,
+  onGone,
   onSubmit,
   onSaved,
 }: CategoryFormProps) {
   const { scheme } = useTheme();
   const queryClient = useQueryClient();
   const { submit, busy, failure, clearFailure } = useFormSubmit(onSubmit, onSaved);
+  useLeaveWhen(gone && !busy, () => onGone?.());
   const [input, setInput] = useState(initial);
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
   const { remember } = useRestoreFocus(busy);
 
   const { name, type, icon, color } = input;
   const unknown = failure?.kind === 'unknown';
-  const exists = failure?.error instanceof ApiError && failure.error.code === 'conflict';
-  const ready = name.trim() !== '';
+  const exists = isConflict(failure?.error);
+  /** Ответа на прошлую отправку не было: какие значения сейчас на сервере, неизвестно. */
+  const [unsure, setUnsure] = useState(false);
+  const ready = name.trim() !== '' && (unsure || !sameCategory(input, initial));
+  const icons =
+    initial.icon && !ICONS[type].includes(initial.icon)
+      ? [initial.icon, ...ICONS[type]]
+      : ICONS[type];
 
   const change = (part: Partial<CategoryInput>) => {
     if (busy) return;
@@ -72,23 +94,31 @@ export function CategoryForm({
   const save = async () => {
     if (!ready) return;
     remember([nameField]);
-    const result = await submit({ ...input, name: name.trim() });
-    const stale =
-      result?.kind === 'unknown' ||
-      (result?.error instanceof ApiError && result.error.code === 'conflict');
+    const result = await submit({ name: name.trim(), type, icon, color });
+    if (result?.error instanceof TypeLockedError) {
+      setInput((previous) => ({ ...previous, type: initial.type }));
+    }
+    if (result?.kind === 'unknown') setUnsure(true);
     // На экране списка человек должен увидеть то, на что указывает ошибка.
-    if (stale) void invalidateAfter('category', queryClient);
+    if (result?.kind === 'unknown' || isConflict(result?.error))
+      void invalidateAfter('category', queryClient);
   };
+
+  const message = exists
+    ? 'Такая категория уже есть'
+    : failure?.error instanceof TypeLockedError
+      ? 'Тип сменить нельзя: по категории были операции'
+      : unknown
+        ? unknownText
+        : failedText;
 
   return (
     <FormScreen
       title={title}
       busy={busy}
       error={
-        failure && {
-          message: exists ? 'Такая категория уже есть' : unknown ? unknownText : failedText,
-          icon: unknown ? 'wifi-slash' : 'warning-circle',
-        }
+        // Об удалённой скажет сообщение над списком.
+        failure && !gone ? { message, icon: unknown ? 'wifi-slash' : 'warning-circle' } : null
       }
       submitLabel={submitLabel}
       submitDisabled={!ready}
@@ -133,7 +163,7 @@ export function CategoryForm({
           Значок
         </AppText>
         <IconPicker
-          icons={ICONS[type]}
+          icons={icons}
           value={icon}
           color={color}
           onChange={(next) => change({ icon: next })}
