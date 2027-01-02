@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import type { Category, CategoryInput } from '@/api/categories';
@@ -45,6 +45,10 @@ type CategoryFormProps = {
   initial: CategoryInput;
   failedText: string;
   unknownText: string;
+  /** Тип сменить нельзя: переключателя нет, действует прежний. */
+  typeLocked?: boolean;
+  /** Под цветом. */
+  afterFields?: (busy: boolean) => ReactNode;
   /** Категории больше нет: когда экран можно закрыть, вызывается onGone. */
   gone?: boolean;
   onGone?: () => void;
@@ -60,6 +64,8 @@ export function CategoryForm({
   initial,
   failedText,
   unknownText,
+  typeLocked = false,
+  afterFields,
   gone = false,
   onGone,
   onSubmit,
@@ -69,7 +75,8 @@ export function CategoryForm({
   const queryClient = useQueryClient();
   const { submit, busy, failure, clearFailure } = useFormSubmit(onSubmit, onSaved);
   useLeaveWhen(gone && !busy, () => onGone?.());
-  const [input, setInput] = useState(initial);
+  const [entered, setInput] = useState(initial);
+  const input = typeLocked ? { ...entered, type: initial.type } : entered;
   const nameField = useRef<ComponentRef<typeof TextInput>>(null);
   const { remember } = useRestoreFocus(busy);
 
@@ -124,14 +131,16 @@ export function CategoryForm({
       submitDisabled={!ready}
       onSubmit={() => void save()}
     >
-      <View style={styles.type}>
-        <SegmentedControl
-          options={TYPES}
-          value={type}
-          onChange={(next) => change({ type: next })}
-          disabled={busy}
-        />
-      </View>
+      {typeLocked ? null : (
+        <View style={styles.type}>
+          <SegmentedControl
+            options={TYPES}
+            value={type}
+            onChange={(next) => change({ type: next })}
+            disabled={busy}
+          />
+        </View>
+      )}
       <View style={styles.name}>
         <View
           aria-hidden
@@ -175,6 +184,7 @@ export function CategoryForm({
         </AppText>
         <ColorPicker value={color} onChange={(next) => change({ color: next })} />
       </View>
+      {afterFields?.(busy)}
     </FormScreen>
   );
 }

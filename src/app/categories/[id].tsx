@@ -9,7 +9,9 @@ import { invalidateAfter } from '@/api/invalidate';
 import { queryKeys } from '@/api/keys';
 import { useRetry } from '@/api/useRetry';
 import { CategoryForm } from '@/components/category/CategoryForm';
+import { DeleteCategory } from '@/components/category/DeleteCategory';
 import { saveCategory } from '@/components/category/saveCategory';
+import { useDeleteCategory } from '@/components/category/useDeleteCategory';
 import { useLeaveWhen } from '@/components/form/useLeaveWhen';
 import { LoadError } from '@/components/ui/LoadError';
 import { Screen } from '@/components/ui/Screen';
@@ -43,6 +45,8 @@ export default function EditCategoryScreen() {
   const [removed, setRemoved] = useState(false);
   // По списку из кэша не судим: в нём может ещё не быть новой категории.
   const missing = removed || (settled && !isError && !current);
+
+  const deletion = useDeleteCategory(initial);
 
   const leaveMissing = () => {
     show({ message: 'Категория удалена', tone: 'error' });
@@ -95,8 +99,11 @@ export default function EditCategoryScreen() {
       initial={initial}
       failedText="Не удалось сохранить. Попробуйте ещё раз"
       unknownText="Нет ответа. Проверьте список категорий, прежде чем повторять"
-      gone={missing}
-      onGone={leaveMissing}
+      typeLocked={deletion.inUse}
+      afterFields={(busy) => <DeleteCategory deletion={deletion} disabled={busy} />}
+      // Пока открыто окно удаления, оно и ответит, что с категорией.
+      gone={deletion.deleted || (missing && !deletion.asking)}
+      onGone={deletion.deleted ? goBackOrHome : leaveMissing}
       onSubmit={save}
       onSaved={close}
     />
