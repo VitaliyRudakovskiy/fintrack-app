@@ -35,13 +35,16 @@ export type MoneyState = {
   data: unknown;
 };
 
+/** income: доход хранится как transaction, но человеку это другая операция. */
+type PendingName = MoneyKind | 'income';
+
 /** Запрос не отправлен. */
 export class NotSentError extends Error {
   readonly reason: NotSentReason;
   /** Для pending: какую операцию надо завершить сначала. */
-  readonly pendingKind?: MoneyKind;
+  readonly pendingKind?: PendingName;
 
-  constructor(reason: NotSentReason, pendingKind?: MoneyKind) {
+  constructor(reason: NotSentReason, pendingKind?: PendingName) {
     super(`Not sent: ${reason}`);
     this.name = 'NotSentError';
     this.reason = reason;
@@ -139,7 +142,11 @@ function sending(operation: PendingOperation | null): MoneyState {
   return { status: 'sending', operation, error: null, data: null };
 }
 
-function notSent(reason: NotSentReason, pendingKind?: MoneyKind): MoneyState {
+function pendingName({ kind, body }: PendingOperation): PendingName {
+  return 'type' in body && body.type === 'income' ? 'income' : kind;
+}
+
+function notSent(reason: NotSentReason, pendingKind?: PendingName): MoneyState {
   const error = new NotSentError(reason, pendingKind);
   return { status: 'failed', operation: null, error, data: null };
 }
@@ -317,7 +324,7 @@ async function submitTo<K extends MoneyKind>(
       const own = read.operation.kind === kind;
       const state = own ? stateFromRead(slot, read) : before;
       if (!own) reveal(read);
-      return { state, result: notSent('pending', read.operation.kind) };
+      return { state, result: notSent('pending', pendingName(read.operation)) };
     }
     if (!isCurrentProfile()) return { state: notSent('noProfile') };
 

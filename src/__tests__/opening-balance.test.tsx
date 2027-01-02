@@ -262,6 +262,7 @@ test('запись старше 47 часов: повтора нет, предл
 const spend = { amount_cents: 500, category_id: 2, date: '2026-12-29' };
 test.each([
   ['расход', 'transaction', { ...spend, type: 'expense' }, 'расход', '/operation/new'],
+  ['доход', 'transaction', { ...spend, type: 'income' }, 'доход', '/operation/new'],
   ['трата из копилки', 'savingsSpend', spend, 'расход', '/operation/new'],
   ['пополнение', 'savingsDeposit', { amount_cents: 500 }, 'пополнение', '/deposit'],
 ])('сначала %s: остаток не отправлен', async (_name, kind, body, word, path) => {

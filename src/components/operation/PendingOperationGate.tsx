@@ -12,9 +12,9 @@ const FORM_OF = {
   savingsSpend: '/operation/new',
   savingsDeposit: '/deposit',
   goalDeposit: '/deposit',
-  openingBalance: null,
-} as const satisfies Record<MoneyKind, string | null>;
-const FORMS: readonly string[] = ['/operation/new', '/deposit'];
+  openingBalance: '/opening-balance',
+} as const satisfies Record<MoneyKind, string>;
+const FORMS: readonly string[] = Object.values(FORM_OF);
 /** Формы без черновика: открытая поверх них операция увела бы от начатого ввода. */
 const EDITING = /^\/(goals\/new|goals\/[^/]+\/edit|categories\/(?!presets$)[^/]+)$/;
 

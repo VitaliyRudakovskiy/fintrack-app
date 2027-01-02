@@ -97,6 +97,9 @@ test.each([
 
 test.each([
   ['transaction', 'savingsDeposit', 'завершите пополнение', '/deposit', 'Открыть пополнение'],
+  ['openingBalance', 'goalDeposit', 'завершите пополнение', '/deposit', 'Открыть пополнение'],
+  ['openingBalance', 'transaction', 'завершите расход', '/operation/new', 'Открыть расход'],
+  ['savingsDeposit', 'income', 'завершите доход', '/operation/new', 'Открыть доход'],
   ['savingsSpend', 'goalDeposit', 'завершите пополнение', '/deposit', 'Открыть пополнение'],
   ['savingsDeposit', 'transaction', 'завершите расход', '/operation/new', 'Открыть расход'],
   ['goalDeposit', 'savingsSpend', 'завершите расход', '/operation/new', 'Открыть расход'],

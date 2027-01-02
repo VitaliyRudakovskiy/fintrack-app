@@ -10,7 +10,7 @@ type BannerAction =
       label: string;
       spoken: string;
       kind: 'open';
-      path: (typeof PENDING)[MoneyKind]['path'];
+      path: (typeof PENDING)[keyof typeof PENDING]['path'];
     };
 
 export type MoneyBanner = { text: string; action?: BannerAction } | null;
@@ -66,6 +66,11 @@ const PENDING = {
     spoken: 'Открыть расход',
     path: '/operation/new',
   },
+  income: {
+    text: 'Не отправлено. Сначала завершите доход',
+    spoken: 'Открыть доход',
+    path: '/operation/new',
+  },
   savingsSpend: {
     text: 'Не отправлено. Сначала завершите расход',
     spoken: 'Открыть расход',
@@ -86,7 +91,7 @@ const PENDING = {
     spoken: 'Открыть начальный остаток',
     path: '/opening-balance',
   },
-} as const satisfies Record<MoneyKind, { text: string; spoken: string; path: string }>;
+} as const satisfies Record<MoneyKind | 'income', { text: string; spoken: string; path: string }>;
 
 /** Отказ сервера, после которого нужна другая цель. */
 export function refusedGoal(error: Error | null): LostGoal | null {

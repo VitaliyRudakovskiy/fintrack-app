@@ -69,7 +69,9 @@ const put = (operation: typeof expense) =>
 const opened = () => jest.mocked(router.push).mock.calls;
 const FORM = [['/operation/new']];
 const DEPOSIT = [['/deposit']];
+const OPENING = [['/opening-balance']];
 const deposit = { ...expense, kind: 'savingsDeposit', body: { amount_cents: 500 } };
+const opening = { ...deposit, kind: 'openingBalance' };
 
 test.each<[string, Partial<typeof expense>, unknown[]]>([
   ['расход', {}, FORM],
@@ -78,7 +80,7 @@ test.each<[string, Partial<typeof expense>, unknown[]]>([
   ['из будущего', { createdAt: NOW + HOUR }, FORM],
   ['пополнение копилки', { kind: 'savingsDeposit', body: deposit.body }, DEPOSIT],
   ['пополнение цели', { kind: 'goalDeposit', goalId: 7, body: deposit.body } as object, DEPOSIT],
-  ['начальный остаток', { kind: 'openingBalance' }, []],
+  ['начальный остаток', { kind: 'openingBalance', body: deposit.body }, OPENING],
   ['чужая', { profileId: 2 }, []],
   ['чужая устаревшая', { profileId: 2, createdAt: NOW - 48 * HOUR }, []],
 ])('%s: запись не тронута', async (_name, fields, expected) => {
@@ -137,6 +139,8 @@ test.each(['/goals/new', '/goals/7/edit', '/categories/new', '/categories/3'])(
 test.each<[string, typeof expense, string, unknown[]]>([
   ['пополнение', deposit, '/operation/new', DEPOSIT],
   ['расход', expense, '/deposit', FORM],
+  ['остаток', opening, '/deposit', OPENING],
+  ['расход под остатком', expense, '/opening-balance', FORM],
 ])('открыта форма другого вида (%s): своя открывается после ухода', async (...args) => {
   const [, operation, path, expected] = args;
   put(operation);
@@ -151,17 +155,23 @@ test.each<[string, typeof expense, string, unknown[]]>([
   expect(opened()).toEqual(expected);
 });
 
-test('операцию показала её форма: после ухода второй раз не открывается', async () => {
-  put(deposit);
-  mockPath = '/operation/new';
-  const { rerender } = await renderScreen(<PendingOperationGate />);
-  for (const next of ['/deposit', '/']) {
-    mockPath = next;
-    await rerender(<PendingOperationGate />);
-    await wait(0);
-  }
-  expect(opened()).toEqual([]);
-});
+test.each([
+  ['/deposit', deposit],
+  ['/opening-balance', opening],
+])(
+  'операцию показала её форма %s: после ухода второй раз не открывается',
+  async (own, operation) => {
+    put(operation);
+    mockPath = '/operation/new';
+    const { rerender } = await renderScreen(<PendingOperationGate />);
+    for (const next of [own, '/']) {
+      mockPath = next;
+      await rerender(<PendingOperationGate />);
+      await wait(0);
+    }
+    expect(opened()).toEqual([]);
+  },
+);
 
 test('на форму ушли, пока читалось хранилище: ждёт возврата; завершённую операцию не открывает', async () => {
   put(expense);
