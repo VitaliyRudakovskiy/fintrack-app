@@ -105,7 +105,7 @@ test('«+» из макета', async () => {
 });
 
 test.each([34, 0])('под меню отступ по вырезу %d, высота без него 60', async (bottom) => {
-  jest.mocked(useSafeAreaInsets).mockReturnValueOnce({ top: 0, right: 0, bottom, left: 0 });
+  jest.mocked(useSafeAreaInsets).mockReturnValue({ top: 0, right: 0, bottom, left: 0 });
   const { container } = await renderUI(bar());
   const { paddingBottom, paddingTop, borderTopWidth } = flatStyle(byId(container, 'tab-bar')[0]);
   expect(paddingBottom).toBe(bottom);

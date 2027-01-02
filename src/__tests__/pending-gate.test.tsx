@@ -5,18 +5,20 @@ import { getMe } from '@/api/auth';
 import { sendMoneyOperation } from '@/api/money';
 import { resetMoneyState } from '@/api/useMoneyMutation';
 import { PendingOperationGate } from '@/components/operation/PendingOperationGate';
-import { getItem } from '@/lib/storage';
 import { pendingOperationKey } from '@/lib/storageKeys';
 import { deferred, renderScreen, wait } from '@/test-utils/screen';
 
 const mockStored = new Map<string, string>();
+const mockRead = jest.fn();
 let mockPath = '/';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
   usePathname: () => mockPath,
 }));
 jest.mock('@/lib/storage', () => ({
-  getItem: jest.fn(),
+  // Тема хранится там же, её чтение здесь не считается.
+  getItem: async (key: string) =>
+    key === 'fintrack.theme' ? { ok: true, value: null } : mockRead(key),
   setItem: async (key: string, value: string) => Boolean(mockStored.set(key, value)),
   removeItem: async (key: string) => mockStored.delete(key) || true,
 }));
@@ -52,8 +54,7 @@ beforeEach(() => {
   jest.mocked(router.push).mockClear();
   jest.mocked(sendMoneyOperation).mockClear();
   loadMe.mockReset().mockResolvedValue({ id: 1, balance_cents: 100 } as never);
-  jest
-    .mocked(getItem)
+  mockRead
     .mockReset()
     .mockImplementation(async (key) => ({ ok: true, value: mockStored.get(key) ?? null }));
 });
@@ -95,7 +96,7 @@ test('записи нет, она повреждена или хранилище
   const damaged = await renderScreen(<PendingOperationGate />);
   await damaged.rerender(null);
   put(expense);
-  jest.mocked(getItem).mockResolvedValue({ ok: false });
+  mockRead.mockResolvedValue({ ok: false });
   await renderScreen(<PendingOperationGate />);
   expect(opened()).toEqual([]);
 });
@@ -165,7 +166,7 @@ test('операцию показала её форма: после ухода �
 test('на форму ушли, пока читалось хранилище: ждёт возврата; завершённую операцию не открывает', async () => {
   put(expense);
   const reading = deferred<{ ok: true; value: string }>();
-  jest.mocked(getItem).mockReturnValueOnce(reading.promise);
+  mockRead.mockReturnValueOnce(reading.promise);
   const { rerender } = await renderScreen(<PendingOperationGate />);
   mockPath = '/goals/new';
   await rerender(<PendingOperationGate />);
@@ -194,7 +195,7 @@ test('профиль не загрузился: ждёт, хранилище н�
   const me = deferred<never>();
   loadMe.mockReturnValue(me.promise);
   await renderScreen(<PendingOperationGate />);
-  expect(getItem).not.toHaveBeenCalled();
+  expect(mockRead).not.toHaveBeenCalled();
   await act(async () => me.resolve({ id: 1, balance_cents: 100 } as never));
   await wait(0);
   expect(opened()).toEqual(FORM);
@@ -213,7 +214,7 @@ test('перерисовка и новые данные профиля втор�
 test('вышли, пока читалось хранилище: экран не открывается', async () => {
   put(expense);
   const reading = deferred<{ ok: true; value: string }>();
-  jest.mocked(getItem).mockReturnValueOnce(reading.promise);
+  mockRead.mockReturnValueOnce(reading.promise);
   const { rerender } = await renderScreen(<PendingOperationGate />);
   await rerender(null);
   await act(async () => reading.resolve({ ok: true, value: JSON.stringify(expense) }));

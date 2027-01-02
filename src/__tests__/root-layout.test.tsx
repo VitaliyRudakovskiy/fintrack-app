@@ -8,20 +8,14 @@ import { useTheme as useNavigationTheme } from 'expo-router';
 import { requireContext } from 'expo-router/build/testing-library/context-stubs';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import {
-  act,
-  Children,
-  isValidElement,
-  useEffect as mockUseEffect,
-  type ReactNode,
-} from 'react';
+import { act, Children, isValidElement, useEffect as mockUseEffect, type ReactNode } from 'react';
 import { AppState, StyleSheet, useColorScheme } from 'react-native';
 import { createRoot } from 'test-renderer';
 
 import { queryClient } from '@/api/queryClient';
 import RootLayout from '@/app/_layout';
 import { getItem } from '@/lib/storage';
-import type { ReadResult } from '@/lib/storageKeys';
+import { STORAGE_KEYS, type ReadResult } from '@/lib/storageKeys';
 import { useFontsLoaded as mockUseFontsLoaded } from '@/theme/fonts';
 
 let mockNavigationTheme: ReturnType<typeof useNavigationTheme>;
@@ -71,7 +65,9 @@ jest.mock('expo-splash-screen', () => ({
 const deviceScheme = jest.mocked(useColorScheme);
 const fonts = jest.mocked(useFonts);
 const hideSplash = jest.mocked(SplashScreen.hideAsync);
-const readToken = jest.mocked(getItem);
+const read = jest.mocked(getItem);
+/** Чем ответит хранилище по каждому ключу. */
+let stored: Partial<Record<string, ReadResult | Promise<ReadResult>>>;
 
 const preventCallsOnImport = jest.mocked(SplashScreen.preventAutoHideAsync).mock.calls.length;
 const appStateListeners = jest
@@ -80,6 +76,8 @@ const appStateListeners = jest
   .map(([, listener]) => listener);
 
 beforeEach(() => {
+  stored = {};
+  read.mockImplementation(async (key) => stored[key] ?? { ok: true, value: null });
   mockFontsLoaded = undefined;
   hideSplash.mockClear();
 });
@@ -151,7 +149,7 @@ test.each([
   [null, 'иначе (auth)', 'сейчас'],
   ['token-1', 'сейчас', 'иначе (tabs)'],
 ])('токен %s: каждый маршрут описан в Stack и закрыт', async (value, inside, login) => {
-  readToken.mockResolvedValueOnce({ ok: true, value });
+  stored[STORAGE_KEYS.token] = { ok: true, value };
   const root = createRoot();
   await act(async () => root.render(<RootLayout />));
   const access = Object.fromEntries(screensOf(mockScreens));
@@ -222,20 +220,32 @@ describe('загрузка шрифта', () => {
   );
 
   test.each([
-    ['шрифт, потом токен', ['font', 'token']],
-    ['токен, потом шрифт', ['token', 'font']],
-  ])('заставка ждёт и шрифт, и токен: %s', async (_name, order) => {
-    let answer!: (result: ReadResult) => void;
-    readToken.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    [['font', 'token', 'theme']],
+    [['theme', 'token', 'font']],
+    [['token', 'font', 'theme']],
+  ])('заставка ждёт шрифт, токен и тему: %j', async (order) => {
+    const answers: Record<string, () => void> = {};
+    for (const [key, value] of [
+      ['token', 'token-1'],
+      ['theme', 'dark'],
+    ] as const) {
+      stored[STORAGE_KEYS[key]] = new Promise((resolve) => {
+        answers[key] = () => resolve({ ok: true, value });
+      });
+    }
     fonts.mockReturnValue([false, null]);
     const { container, render } = await renderLayout();
 
     for (const step of order) {
       expect(hideSplash).not.toHaveBeenCalled();
       expect(mockFontsLoaded).toBeUndefined();
-      expect(container.queryAll(() => true)).toHaveLength(1);
+      const views = container.queryAll(() => true);
+      expect(views).toHaveLength(1);
+      // Пока тема неизвестна, её цвета нет: мелькнула бы тема устройства.
+      const background = StyleSheet.flatten(views[0].props.style).backgroundColor;
+      expect(background).toBe(order.indexOf('theme') < order.indexOf(step) ? '#0E1412' : undefined);
       if (step === 'font') fonts.mockReturnValue([true, null]);
-      else await act(async () => answer({ ok: true, value: 'token-1' }));
+      else await act(async () => answers[step]());
       await render();
     }
     expect(mockFontsLoaded).toBe(true);

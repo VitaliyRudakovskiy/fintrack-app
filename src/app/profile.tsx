@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Profile } from '@/api/auth';
@@ -9,6 +10,7 @@ import { getProfiles, type ProfileSummary } from '@/api/profiles';
 import { useRefreshByUser, useRefreshOnFocus } from '@/api/refresh';
 import { useMe } from '@/api/useMe';
 import { useRetry } from '@/api/useRetry';
+import { THEME_LABELS, ThemeSheet } from '@/components/profile/ThemeSheet';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { ListRow } from '@/components/ui/ListRow';
@@ -24,10 +26,12 @@ const KEYS = [queryKeys.me, queryKeys.profiles, queryKeys.categories];
 const AVATAR = 64;
 const NAME = { width: 120, height: 29 };
 const LOGIN = { width: 100, height: 20 };
-const ROWS = { count: 3, rowHeight: 60 };
+const ROW_HEIGHT = 60;
 const CARD_PADDING = 14;
 
 export default function ProfileScreen() {
+  const { mode } = useTheme();
+  const [choosingTheme, setChoosingTheme] = useState(false);
   const me = useMe();
   const profiles = useQuery({
     queryKey: queryKeys.profiles,
@@ -44,45 +48,65 @@ export default function ProfileScreen() {
       [me, profiles, categories].map(({ isError, refetch }) => (isError ? refetch() : null)),
     ),
   );
+  // Пока своего профиля нет, об остальных данных не сообщаем: на экране их тоже нет.
+  const failed = retrying || me.isError || (!!me.data && (profiles.isError || categories.isError));
+  const closeTheme = useCallback(() => setChoosingTheme(false), []);
   const partner = me.data && profiles.data?.find(({ id }) => id !== me.data.id);
 
   return (
     <Screen scroll refreshing={refreshing} onRefresh={onRefresh}>
       <ScreenHeader title="Профиль" />
-      {!me.data && (me.isError || retrying) ? (
-        <LoadError variant="screen" retrying={retrying} onRetry={retry} />
-      ) : !me.data ? (
-        <ProfileSkeleton />
-      ) : (
-        <View style={styles.content}>
+      <View style={styles.content}>
+        {me.data ? (
           <Person profile={me.data} />
-          <View style={styles.rows}>
-            {retrying || me.isError || profiles.isError || categories.isError ? (
-              <LoadError variant="inline" retrying={retrying} onRetry={retry} />
-            ) : null}
-            <ListRow
-              icon="tag"
-              title="Категории"
-              value={categories.data && String(categories.data.length)}
-              trailing="chevron"
-              onPress={() => router.navigate('/categories')}
-            />
-            <ListRow
-              icon="wallet"
-              title="Внести начальный остаток"
-              trailing="chevron"
-              onPress={() => router.navigate('/opening-balance')}
-            />
+        ) : failed ? (
+          <LoadError variant="screen" retrying={retrying} onRetry={retry} />
+        ) : (
+          <PersonSkeleton />
+        )}
+        <View style={styles.rows}>
+          {me.data ? (
+            <>
+              {failed ? <LoadError variant="inline" retrying={retrying} onRetry={retry} /> : null}
+              <ListRow
+                icon="tag"
+                title="Категории"
+                value={categories.data && String(categories.data.length)}
+                trailing="chevron"
+                onPress={() => router.navigate('/categories')}
+              />
+              <ListRow
+                icon="wallet"
+                title="Внести начальный остаток"
+                trailing="chevron"
+                onPress={() => router.navigate('/opening-balance')}
+              />
+            </>
+          ) : failed ? null : (
+            <SkeletonRows count={2} rowHeight={ROW_HEIGHT} />
+          )}
+          {/* Тема от профиля не зависит: строка есть и без него. */}
+          <ListRow
+            icon="moon"
+            title="Тема"
+            value={THEME_LABELS[mode]}
+            trailing="chevron"
+            onPress={() => setChoosingTheme(true)}
+          />
+          {me.data ? (
             <ListRow
               icon="calendar-blank"
               title="Дни зарплаты"
               subtitle="Задаёт администратор"
               value={salaryDatesLabel(me.data.salary_dates)}
             />
-          </View>
-          {partner ? <Partner profile={partner} /> : null}
+          ) : failed ? null : (
+            <SkeletonRows count={1} rowHeight={ROW_HEIGHT} />
+          )}
         </View>
-      )}
+        {partner ? <Partner profile={partner} /> : null}
+      </View>
+      <ThemeSheet visible={choosingTheme} onClose={closeTheme} />
     </Screen>
   );
 }
@@ -121,18 +145,13 @@ function Partner({ profile: { name, color } }: { profile: ProfileSummary }) {
   );
 }
 
-function ProfileSkeleton() {
+function PersonSkeleton() {
   return (
-    <View style={styles.content}>
-      <View style={styles.person}>
-        <Skeleton width={AVATAR} height={AVATAR} radius={AVATAR / 2} />
-        <View style={[styles.texts, styles.skeletonTexts]}>
-          <Skeleton {...NAME} />
-          <Skeleton {...LOGIN} />
-        </View>
-      </View>
-      <View style={styles.rows}>
-        <SkeletonRows {...ROWS} />
+    <View style={styles.person}>
+      <Skeleton width={AVATAR} height={AVATAR} radius={AVATAR / 2} />
+      <View style={[styles.texts, styles.skeletonTexts]}>
+        <Skeleton {...NAME} />
+        <Skeleton {...LOGIN} />
       </View>
     </View>
   );
@@ -140,6 +159,7 @@ function ProfileSkeleton() {
 
 const styles = StyleSheet.create({
   content: {
+    flexGrow: 1,
     paddingTop: spacing['space-16'],
     paddingBottom: spacing['space-20'],
     paddingHorizontal: spacing['space-20'],

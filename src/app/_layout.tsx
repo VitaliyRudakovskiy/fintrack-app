@@ -43,11 +43,11 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const { scheme, colors } = useTheme();
+  const { scheme, colors, loaded: themeLoaded } = useTheme();
   const { status } = useSession();
   const [fontsLoaded, fontsError] = useFonts(fontMap);
-  // Без этого до ответа хранилища мелькнул бы вход или «Главная».
-  const ready = (fontsLoaded || fontsError !== null) && status !== 'loading';
+  // Без этого до ответа хранилища мелькнул бы вход, «Главная» или другая тема.
+  const ready = (fontsLoaded || fontsError !== null) && status !== 'loading' && themeLoaded;
   const signedIn = status === 'signedIn';
 
   useEffect(() => {
@@ -72,7 +72,8 @@ function RootNavigator() {
   }, [scheme, colors]);
 
   if (!ready) {
-    return <View style={[styles.loading, { backgroundColor: colors.bg }]} />;
+    // Выбранная тема ещё неизвестна: под прозрачной заглушкой заставка или фон страницы.
+    return <View style={[styles.loading, themeLoaded && { backgroundColor: colors.bg }]} />;
   }
 
   return (

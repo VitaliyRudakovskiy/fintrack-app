@@ -6,8 +6,11 @@ import { categoryColor } from '@/theme/category-color';
 import { palettes } from '@/theme/colors';
 import { radius, spacing } from '@/theme/layout';
 import { useDocumentColorScheme } from '@/theme/documentTheme';
-import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+import { ThemeProvider, useTheme, type ThemeMode } from '@/theme/ThemeProvider';
+import { getItem, setItem } from '@/lib/storage';
+import type { ReadResult } from '@/lib/storageKeys';
 
+jest.mock('@/lib/storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
 jest.mock('@/theme/documentTheme', () => ({ useDocumentColorScheme: jest.fn() }));
 
 // Значения выписаны из макета отдельно, чтобы опечатка в colors.ts роняла тест.
@@ -57,6 +60,13 @@ const DESIGN: Record<string, [light: string, dark: string]> = {
 const CATEGORIES = Object.keys(DESIGN).filter((name) => name.startsWith('cat-'));
 
 const deviceScheme = jest.mocked(useColorScheme);
+const read = jest.mocked(getItem);
+const write = jest.mocked(setItem);
+
+beforeEach(() => {
+  read.mockReset().mockResolvedValue({ ok: true, value: null });
+  write.mockReset().mockResolvedValue(true);
+});
 
 afterEach(() => {
   deviceScheme.mockReturnValue('light');
@@ -181,6 +191,45 @@ describe('ThemeProvider', () => {
     deviceScheme.mockReturnValue(null);
     await renderTheme();
     expect(theme).toMatchObject({ scheme: 'light', colors: palettes.light });
+  });
+
+  test.each<[ReadResult, ThemeMode, 'light' | 'dark']>([
+    [{ ok: true, value: 'light' }, 'light', 'light'],
+    [{ ok: true, value: 'dark' }, 'dark', 'dark'],
+    [{ ok: true, value: 'system' }, 'system', 'dark'],
+    [{ ok: true, value: null }, 'system', 'dark'],
+    [{ ok: true, value: 'розовая' }, 'system', 'dark'],
+    [{ ok: false }, 'system', 'dark'],
+  ])('в хранилище %j: режим %s', async (stored, mode, scheme) => {
+    deviceScheme.mockReturnValue('dark');
+    let answer!: (result: ReadResult) => void;
+    read.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderTheme();
+    expect(theme.loaded).toBe(false);
+    await act(async () => answer(stored));
+    expect(theme).toMatchObject({ loaded: true, mode, scheme });
+    expect(read.mock.calls).toEqual([['fintrack.theme']]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  test('выбор виден сразу, записи идут по очереди, последняя побеждает', async () => {
+    const finish: (() => void)[] = [];
+    write.mockImplementation(() => new Promise((done) => finish.push(() => done(true))));
+    await renderTheme();
+    await act(async () => theme.setMode('dark'));
+    await act(async () => theme.setMode('light'));
+    expect(theme).toMatchObject({ mode: 'light', scheme: 'light' });
+    expect(write.mock.calls).toEqual([['fintrack.theme', 'dark']]);
+    await act(async () => finish[0]());
+    expect(write.mock.lastCall).toEqual(['fintrack.theme', 'light']);
+    await act(async () => finish[1]());
+  });
+
+  test('выбор не сохранился: тема всё равно действует', async () => {
+    write.mockResolvedValue(false);
+    await renderTheme();
+    await act(async () => theme.setMode('dark'));
+    expect(theme.scheme).toBe('dark');
   });
 
   test('useTheme вне провайдера бросает ошибку', async () => {
