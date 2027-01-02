@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { blockedProps } from '@/lib/a11y';
+import { speakAmounts } from '@/lib/money';
+import { spokenTextProps } from '@/lib/spokenText';
 import { opacity, radius, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -39,14 +41,14 @@ export function ErrorBanner({
 
   // В вебе вызов пустой: там текст объявляет role="alert".
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(message);
+    AccessibilityInfo.announceForAccessibility(speakAmounts(message));
   }, [message]);
 
   return (
     <View role="alert" style={[styles.banner, { backgroundColor: colors['danger-soft'] }]}>
       <Icon name={icon} size={ICON_SIZE} color="danger" filled={icon === 'warning-circle'} />
       <View style={styles.message}>
-        <AppText variant="captionBold" color="danger">
+        <AppText {...spokenTextProps(message)} variant="captionBold" color="danger">
           {message}
         </AppText>
       </View>
@@ -54,7 +56,7 @@ export function ErrorBanner({
         // Не disabled: у неактивной кнопки пропал бы фокус, пока действие выполняется.
         <Pressable
           accessibilityRole="button"
-          aria-label={actionSpoken}
+          aria-label={actionSpoken && speakAmounts(actionSpoken)}
           aria-busy={actionLoading}
           {...blockedProps(actionLoading)}
           onPress={actionLoading ? undefined : onAction}

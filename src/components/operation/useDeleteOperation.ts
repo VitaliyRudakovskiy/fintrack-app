@@ -6,6 +6,7 @@ import { currentSession } from '@/api/currentSession';
 import { invalidateAfter } from '@/api/invalidate';
 import type { Transaction } from '@/api/transactions';
 import { useSnackbar } from '@/components/ui/Snackbar';
+import { AFTER_CLOSE_MS, announce } from '@/lib/announce';
 
 /** Удаляет записанную операцию. onDeleted: её больше нет, в том числе удалённой раньше. */
 export function useDeleteOperation(operation: Transaction, onDeleted: () => void) {
@@ -34,6 +35,7 @@ export function useDeleteOperation(operation: Transaction, onDeleted: () => void
 
     if (outcome === 'failed') setError('Не удалось удалить. Попробуйте ещё раз');
     else onDeleted();
+    if (outcome === 'done') announce('Операция удалена', AFTER_CLOSE_MS);
     if (outcome === 'gone') show({ tone: 'success', message: 'Операцию уже удалили' });
     // И после ошибки: ответ мог потеряться, а операция удалиться.
     void invalidateAfter(operation.source === 'savings_spend' ? 'savingsSpend' : 'transaction');

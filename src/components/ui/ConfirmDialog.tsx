@@ -3,6 +3,8 @@ import { Modal, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFirstFocus } from '@/lib/firstFocus';
+import { speakAmounts } from '@/lib/money';
+import { spokenTextProps } from '@/lib/spokenText';
 import { radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -104,7 +106,7 @@ function Dialog({
     <Modal
       transparent
       animationType="none"
-      aria-label={title}
+      aria-label={speakAmounts(title)}
       onShow={() => setShown(true)}
       onRequestClose={dismiss}
     >
@@ -139,12 +141,16 @@ function Dialog({
             contentContainerStyle={styles.text}
           >
             <View ref={heading} testID="dialog-title" tabIndex={-1} style={styles.title}>
-              <AppText variant="amountSmall" accessibilityRole="header">
+              <AppText
+                variant="amountSmall"
+                accessibilityRole="header"
+                aria-label={speakAmounts(title)}
+              >
                 {title}
               </AppText>
             </View>
             {message ? (
-              <AppText variant="bodyText" color="ink-2">
+              <AppText {...spokenTextProps(message)} variant="bodyText" color="ink-2">
                 {message}
               </AppText>
             ) : null}

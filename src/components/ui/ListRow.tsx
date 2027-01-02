@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { selectionProps, spokenSelectedProps } from '@/lib/a11y';
+import { speakAmounts } from '@/lib/money';
+import { spokenTextProps } from '@/lib/spokenText';
 import { useFontScale } from '@/lib/useFontScale';
 import { opacity, spacing } from '@/theme/layout';
 
@@ -45,7 +47,7 @@ export function ListRow({
   const selected = trailing === 'check';
   const mark =
     trailing === 'none' || (trailing === 'chevron' && !onPress) ? null : TRAILING[trailing];
-  const label = [title, subtitle, value].filter(Boolean).join(', ');
+  const label = speakAmounts([title, subtitle, value].filter(Boolean).join(', '));
   const height = { minHeight: subtitle ? HEIGHT_WITH_SUBTITLE : HEIGHT };
 
   const content = (
@@ -57,6 +59,7 @@ export function ListRow({
         end={
           value ? (
             <AppText
+              {...spokenTextProps(value)}
               variant="labelText"
               color="ink-3"
               align="right"

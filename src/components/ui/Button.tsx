@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { blockedProps } from '@/lib/a11y';
 import type { ColorName } from '@/theme/colors';
+import { speakAmounts } from '@/lib/money';
 import { opacity, radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -49,7 +50,7 @@ export function Button({
   blocked = false,
   fullWidth = false,
   compact = false,
-  accessibilityLabel = title,
+  accessibilityLabel = speakAmounts(title),
 }: ButtonProps) {
   const { colors } = useTheme();
   const { background, text } = disabled || blocked ? DISABLED : VARIANTS[variant];

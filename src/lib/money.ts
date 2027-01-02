@@ -89,3 +89,15 @@ export function spokenMoney(cents: number): string {
   if (kopecks > 0) parts.push(withWord(kopecks, KOPECKS));
   return parts.join(' ');
 }
+
+/** Сумма из formatMoney внутри строки, вместе со знаком и «BYN». */
+const AMOUNT_IN_TEXT = /([+\u2212]?)(\d+(?:\u00A0\d{3})*),(\d{2})(?!\d)(?:\u00A0BYN)?/g;
+
+/** Строка для экранного диктора: суммы в ней заменены словами, остальное прежнее. */
+export function speakAmounts(text: string): string {
+  return text.replace(AMOUNT_IN_TEXT, (_match, sign: string, rubles: string, kopecks: string) => {
+    const cents = Number(rubles.replaceAll(NBSP, '')) * 100 + Number(kopecks);
+    if (cents === 0) return spokenMoney(0);
+    return sign === MINUS ? spokenMoney(-cents) : `${sign ? 'плюс ' : ''}${spokenMoney(cents)}`;
+  });
+}

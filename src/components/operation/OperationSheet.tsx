@@ -18,6 +18,7 @@ import { formatFullDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { genitiveName } from '@/lib/names';
 import { spokenProps } from '@/lib/spokenProps';
+import { spokenTextProps } from '@/lib/spokenText';
 import { categoryColor } from '@/theme/category-color';
 import { radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -84,12 +85,14 @@ function Sheet({ operation, visible, onClose }: SheetProps) {
   let footer: ReactNode;
   if (own) {
     const effect = income ? 'спишутся с вашего баланса' : 'вернутся на ваш баланс';
+    const note =
+      source === 'savings_spend'
+        ? `${formatMoney(cents)} вернутся в копилку, ваш баланс не изменится.`
+        : `${formatMoney(cents)} ${effect}. Изменить операцию нельзя: удалите её и запишите новую.`;
     footer = (
       <View style={styles.content}>
-        <AppText variant="caption" color="ink-3">
-          {source === 'savings_spend'
-            ? `${formatMoney(cents)} вернутся в копилку, ваш баланс не изменится.`
-            : `${formatMoney(cents)} ${effect}. Изменить операцию нельзя: удалите её и запишите новую.`}
+        <AppText {...spokenTextProps(note)} variant="caption" color="ink-3">
+          {note}
         </AppText>
         {error ? <ErrorBanner message={error} /> : null}
         <Button

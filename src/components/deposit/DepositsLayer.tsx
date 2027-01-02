@@ -4,6 +4,7 @@ import { AppText } from '@/components/ui/AppText';
 import { LayerStack, MoneyLayer, useLayerColors } from '@/components/ui/MoneyLayer';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { spokenTextProps } from '@/lib/spokenText';
 import { spacing } from '@/theme/layout';
 
 const NAME = { width: 180, height: 29 };
@@ -27,14 +28,14 @@ export function DepositsLayer({ tone, name, caption }: DepositsLayerProps) {
           {name === undefined ? (
             <Skeleton {...NAME} tone={tone} />
           ) : name === null ? null : (
-            <AppText variant="title" color={text}>
+            <AppText variant="title" color={text} accessibilityRole="header">
               {name}
             </AppText>
           )}
           {caption === undefined ? (
             <Skeleton {...CAPTION} tone={tone} />
           ) : caption === null ? null : (
-            <AppText variant="labelText" color={textSecondary}>
+            <AppText {...spokenTextProps(caption)} variant="labelText" color={textSecondary}>
               {caption}
             </AppText>
           )}

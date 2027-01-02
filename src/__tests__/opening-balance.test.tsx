@@ -85,7 +85,7 @@ const next = (container: TestInstance) =>
   container.queryAll((node) => /станет/.test(String(node.props['aria-label']))).length > 0;
 
 const ASK = 'Внести 1\u00A0500,00\u00A0BYN?';
-const CONFIRM = 'Внести 1\u00A0500,00';
+const CONFIRM = 'Внести 1500 рублей';
 const NO_RESPONSE = 'Нет ответа. Повтор не внесёт деньги дважды.';
 
 const show = () => renderScreen(<OpeningBalanceScreen />);

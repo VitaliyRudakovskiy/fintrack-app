@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { currentSession } from '@/api/currentSession';
+import type { MoneyState } from '@/api/useMoneyMutation';
 import { useMe } from '@/api/useMe';
 import { useRetry } from '@/api/useRetry';
 import { AmountText } from '@/components/ui/AmountText';
@@ -10,6 +12,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { LoadError } from '@/components/ui/LoadError';
 import { NoteInput } from '@/components/ui/NoteInput';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { AFTER_CLOSE_MS, announce } from '@/lib/announce';
 import { formatMoney, parseMoney, toAmountText } from '@/lib/money';
 import type { MoneyInput } from '@/lib/pendingOperation';
 import { radius, spacing } from '@/theme/layout';
@@ -56,10 +59,19 @@ export function OpeningBalanceForm() {
     setAsked({ amount_cents: cents, ...(text ? { note: text } : null) });
   };
 
+  // Форма после записи просто закрывается, поэтому об успехе только говорим.
+  const settle = async (attempt: Promise<MoneyState | null>) => {
+    const session = currentSession();
+    const result = await attempt;
+    if (result?.status === 'done' && currentSession() === session) {
+      announce('Остаток внесён', AFTER_CLOSE_MS);
+    }
+  };
+
   const confirm = () => {
     if (!asked) return;
     setAsked(null);
-    void form.send({ body: asked });
+    void settle(form.send({ body: asked }));
   };
 
   return (
@@ -113,7 +125,7 @@ export function OpeningBalanceForm() {
         form.canRepeat
           ? {
               title: 'Повторить',
-              onPress: () => void form.repeat(),
+              onPress: () => void settle(form.repeat()),
               loading: form.repeating,
             }
           : {
@@ -125,7 +137,9 @@ export function OpeningBalanceForm() {
       }
     >
       <View style={styles.text}>
-        <AppText variant="amountSmall">Сколько у вас уже есть</AppText>
+        <AppText variant="amountSmall" accessibilityRole="header">
+          Сколько у вас уже есть
+        </AppText>
         <AppText variant="bodyText" color="ink-2">
           Внесите всё сразу или по частям: карту, потом наличные. В доходы эти деньги не попадут.
         </AppText>

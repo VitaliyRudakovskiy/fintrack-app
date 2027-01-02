@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { blockedProps } from '@/lib/a11y';
+import { spokenTextProps } from '@/lib/spokenText';
 import { opacity, radius, spacing, touchTarget } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -261,7 +262,7 @@ function Message({ id, options, leaving, menuHeight, leave, remove }: MessagePro
     >
       <Icon name={icon} size={ICON_SIZE} color={color} filled />
       <View style={styles.text}>
-        <AppText variant="label" color="on-snack">
+        <AppText {...spokenTextProps(message)} variant="label" color="on-snack">
           {message}
         </AppText>
       </View>

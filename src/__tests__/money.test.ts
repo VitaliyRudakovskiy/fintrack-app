@@ -2,6 +2,7 @@ import {
   applyKey,
   formatMoney,
   parseMoney,
+  speakAmounts,
   spokenMoney,
   spokenPercent,
   toAmountText,
@@ -187,5 +188,35 @@ describe('spokenMoney', () => {
 
   it.each([12, 13, 14, 111, 112])('%d: форма множественного числа, как у 11', (n) => {
     expect(spokenMoney(n * 100)).toBe(`${n} рублей`);
+  });
+});
+
+describe('speakAmounts', () => {
+  it.each<[text: string, spoken: string]>([
+    ['42,70', '42 рубля 70 копеек'],
+    ['Записано: Продукты, 12,50', 'Записано: Продукты, 12 рублей 50 копеек'],
+    ['Внести 9\u00A0999\u00A0999,99\u00A0BYN?', 'Внести 9999999 рублей 99 копеек?'],
+    ['Не хватает 0,05', 'Не хватает 5 копеек'],
+    ['−52,70', 'минус 52 рубля 70 копеек'],
+    ['+1\u00A0000,00', 'плюс 1000 рублей'],
+    ['0,00', '0 рублей'],
+    [
+      'из 100,00\u00A0BYN, осталось 50,00',
+      'из 100 рублей, осталось 50 рублей',
+    ],
+    ['21,00 вернутся на ваш баланс.', '21 рубль вернутся на ваш баланс.'],
+  ])('%s', (text, spoken) => {
+    expect(speakAmounts(text)).toBe(spoken);
+  });
+
+  it.each(['', 'Операция отменена', 'Молоко 3,5%', '5 целей', '1,234', 'Сегодня, 30 декабря 2026'])(
+    'без суммы текст прежний: %s',
+    (text) => {
+      expect(speakAmounts(text)).toBe(text);
+    },
+  );
+
+  it.each([0, 5, -70, 4270, -128450, 999999999])('совпадает со spokenMoney: %d', (cents) => {
+    expect(speakAmounts(formatMoney(cents))).toBe(spokenMoney(cents));
   });
 });

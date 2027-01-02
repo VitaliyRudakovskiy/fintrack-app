@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { formatMoney } from '@/lib/money';
+import { spokenTextProps } from '@/lib/spokenText';
 import { useFontScale } from '@/lib/useFontScale';
 import { spacing } from '@/theme/layout';
 
@@ -20,6 +21,7 @@ type DayHeaderProps = {
 export function DayHeader({ label, totalCents, first }: DayHeaderProps) {
   const scale = useFontScale();
   const grown = scale > 1;
+  const total = totalCents === null ? null : formatMoney(totalCents, { sign: true });
   return (
     <View style={[styles.day, first ? null : styles.gap, grown && styles.wrap]}>
       <View style={[styles.label, grown && { flexBasis: LABEL_MIN * scale }]}>
@@ -27,9 +29,15 @@ export function DayHeader({ label, totalCents, first }: DayHeaderProps) {
           {label}
         </AppText>
       </View>
-      {totalCents === null ? null : (
-        <AppText variant="label" color="ink-3" tabular numberOfLines={1}>
-          {formatMoney(totalCents, { sign: true })}
+      {total === null ? null : (
+        <AppText
+          {...spokenTextProps(total)}
+          variant="label"
+          color="ink-3"
+          tabular
+          numberOfLines={1}
+        >
+          {total}
         </AppText>
       )}
     </View>

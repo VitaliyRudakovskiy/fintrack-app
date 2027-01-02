@@ -94,7 +94,7 @@ const RECORD = 'Записать расход';
 const REFUSED = 'Не удалось записать. Проверьте данные';
 const FAILED = 'Не удалось загрузить';
 const SHORT = 'Не хватает 150,00';
-const TAKE = 'Взять 3\u00A0450,00';
+const TAKE = 'Взять 3450 рублей';
 const insufficient = () => new ApiError(409, 'insufficient_funds');
 
 test.each([
@@ -197,7 +197,7 @@ describe('сервер отказал: денег в копилке уже не�
     expect(sees(container, 'Не хватает 1\u00A0000,00')).toBe(true);
     expect(sees(container, REFUSED)).toBe(false);
     expect(isDisabled(container, RECORD)).toBe(true);
-    await tap(container, 'Взять 2\u00A0000,00', RECORD);
+    await tap(container, 'Взять 2000 рублей', RECORD);
     await wait(0);
     expect(sendMoney.mock.calls[1][0].body.amount_cents).toBe(200000);
     expect(sendMoney.mock.calls[1][0].key).not.toBe(sendMoney.mock.calls[0][0].key);

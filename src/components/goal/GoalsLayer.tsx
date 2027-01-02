@@ -14,6 +14,7 @@ import { MoneyLayer } from '@/components/ui/MoneyLayer';
 import { Skeleton, SkeletonRows } from '@/components/ui/Skeleton';
 import { activeGoals } from '@/lib/goals';
 import { formatMoney } from '@/lib/money';
+import { spokenTextProps } from '@/lib/spokenText';
 import { opacity, radius, spacing } from '@/theme/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -34,6 +35,9 @@ export function GoalsLayer() {
   const failed = isError || retrying;
 
   const summary = data && goalsSummary(data);
+  const sum =
+    summary &&
+    (summary.cents === null ? summary.label : `Накоплено ${formatMoney(summary.cents)}`);
   const active = data ? activeGoals(data) : [];
   const closedCount = data ? data.length - active.length : 0;
 
@@ -45,9 +49,9 @@ export function GoalsLayer() {
             <AppText variant="title" color="on-goal" accessibilityRole="header">
               Цели
             </AppText>
-            {summary ? (
-              <AppText variant="label" color="on-goal-2">
-                {summary.cents === null ? summary.label : `Накоплено ${formatMoney(summary.cents)}`}
+            {sum ? (
+              <AppText {...spokenTextProps(sum)} variant="label" color="on-goal-2">
+                {sum}
               </AppText>
             ) : failed ? null : (
               <Skeleton {...SUM} tone="goal" />

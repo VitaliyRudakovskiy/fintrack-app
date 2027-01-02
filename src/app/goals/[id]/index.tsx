@@ -24,6 +24,7 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatFullDate, toMinskDate } from '@/lib/dates';
 import { goalCaption, parseGoalId } from '@/lib/goals';
+import { spokenTextProps } from '@/lib/spokenText';
 import { spacing } from '@/theme/layout';
 
 /** При шрифте 200% сумма меньше, но целиком. */
@@ -148,16 +149,17 @@ export default function GoalScreen() {
 function Summary({ goal }: { goal: Goal }) {
   const archived = goal.status === 'archived';
   const cents = archived ? (goal.archived_amount_cents ?? 0) : goal.current_cents;
+  const caption = archived
+    ? `Потрачено. Цель закрыта ${formatFullDate(toMinskDate(goal.archived_at ?? goal.updated_at))}`
+    : goalCaption(cents, goal.target_cents);
   return (
     <>
       <AppText variant="titleLarge" color="on-goal" accessibilityRole="header">
         {goal.name}
       </AppText>
       <AmountText variant="amountHero" minFontSize={HERO_MIN} color="on-goal" cents={cents} />
-      <AppText variant="bodyText" color="on-goal-2">
-        {archived
-          ? `Потрачено. Цель закрыта ${formatFullDate(toMinskDate(goal.archived_at ?? goal.updated_at))}`
-          : goalCaption(cents, goal.target_cents)}
+      <AppText {...spokenTextProps(caption)} variant="bodyText" color="on-goal-2">
+        {caption}
       </AppText>
     </>
   );

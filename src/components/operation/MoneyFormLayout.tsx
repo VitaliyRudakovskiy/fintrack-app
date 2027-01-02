@@ -10,6 +10,7 @@ import type { ColorName } from '@/theme/colors';
 import { spacing } from '@/theme/layout';
 
 import type { EntryLayout } from './useEntryLayout';
+import { useSpokenAmount } from './useSpokenAmount';
 
 type MoneyFormLayoutProps = {
   topColor?: ColorName;
@@ -39,7 +40,17 @@ export function MoneyFormLayout({
 }: MoneyFormLayoutProps) {
   const compact = layout !== undefined && layout.variant !== 'regular';
   const scrolled = layout?.variant === 'scroll';
-  const keys = keypad ? <NumericKeypad {...keypad} size={compact ? 'compact' : 'regular'} /> : null;
+  const sayAmount = useSpokenAmount();
+  const keys = keypad ? (
+    <NumericKeypad
+      {...keypad}
+      onChange={(text) => {
+        keypad.onChange(text);
+        sayAmount(text);
+      }}
+      size={compact ? 'compact' : 'regular'}
+    />
+  ) : null;
   const middle = <View style={[styles.content, compact && styles.compact]}>{children}</View>;
 
   return (

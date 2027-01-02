@@ -24,7 +24,7 @@ export function EmptyState({ icon, title, message, actionLabel, onAction }: Empt
   return (
     <View style={styles.container}>
       <Icon name={icon} size={ICON_SIZE} color="ink-3" />
-      <AppText variant="amountSmall" align="center">
+      <AppText variant="amountSmall" align="center" accessibilityRole="header">
         {title}
       </AppText>
       {message ? (

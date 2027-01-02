@@ -148,8 +148,8 @@ test.each([
   ['/operation/new', null, SLIDE_UP],
   ['/operation/new?source=savings', 'Из копилки', SLIDE_UP],
   ['/deposit', 'Пополнить', SLIDE_UP],
-  ['/opening-balance', 'Начальный остаток', SLIDE_UP],
-  ['/savings/deposits', 'Пополнения', SLIDE_SIDE],
+  ['/opening-balance', ['Начальный остаток', 'Сколько у вас уже есть'], SLIDE_UP],
+  ['/savings/deposits', ['Пополнения', 'Общая копилка'], SLIDE_SIDE],
   ['/goals/new', 'Новая цель', SLIDE_UP],
   ['/goals/closed', 'Закрытые цели', SLIDE_SIDE],
   // Вместо заголовка название цели, а она ещё грузится: пока виден только заголовок блока.
@@ -163,7 +163,7 @@ test.each([
   ['/categories/presets', 'Категории', SLIDE_UP],
 ])('%s по прямой ссылке: меню нет, кнопка ведёт на «Главную»', async (path, name, animation) => {
   await open(path);
-  expect(title()).toEqual(name ? [name] : []);
+  expect(title()).toEqual([name ?? []].flat());
   expect(menu()).toHaveLength(0);
   expect(nested().map((node) => node.props.stackAnimation)).toEqual([animation]);
   // «Главная» уже лежит под экраном: на Android туда ведёт и системная кнопка.
@@ -249,7 +249,7 @@ test('запись расхода: пока идёт отправка, «Наз�
   expect(nested()).toHaveLength(1);
   await act(async () => finish({ id: 5 }));
   expect(nested()).toHaveLength(0);
-  expect(title()).toEqual(['Операции']);
+  expect(title()).toEqual(['Операции', 'Здесь появятся расходы и доходы']);
 });
 
 test('нет ответа: «Назад» спрашивает, «Открыть операции» показывает операцию прошлого месяца', async () => {

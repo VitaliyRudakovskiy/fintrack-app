@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client';
 import { currentSession } from '@/api/currentSession';
 import { invalidateAfter } from '@/api/invalidate';
 import { queryKeys } from '@/api/keys';
+import { AFTER_CLOSE_MS, announce } from '@/lib/announce';
 
 const FAILED = 'Не удалось удалить. Попробуйте ещё раз';
 
@@ -48,6 +49,7 @@ export function useDeleteCategory(category: Category | null) {
         list?.filter(({ id }) => id !== category.id),
       );
       setStatus('deleted');
+      announce('Категория удалена', AFTER_CLOSE_MS);
     }
     // И после ошибки: ответ мог потеряться, а удаление пройти.
     void invalidateAfter('category', client);
